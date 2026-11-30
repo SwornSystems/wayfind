@@ -11,6 +11,7 @@ exclude_loopback = true
 exclude_private = true
 
 exclude = [
+  "https://app.codspeed.io",
   "https://crates.io",
   "https://docs.rs",
 ]
