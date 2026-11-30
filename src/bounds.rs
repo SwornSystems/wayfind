@@ -52,12 +52,12 @@ impl Bounds {
             .map(|child| child.state.prefix.len().saturating_add(child.bounds.lower));
 
         let dynamic_lengths = node
-            .dynamic_children
+            .dynamic_child
             .iter()
             .map(|child| child.bounds.lower.saturating_add(1));
 
         let wildcard_lengths = node
-            .wildcard_children
+            .wildcard_child
             .iter()
             .map(|child| child.bounds.lower.saturating_add(1));
 

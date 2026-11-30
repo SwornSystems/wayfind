@@ -139,10 +139,9 @@ fn wildcard_priority() -> Result<(), Box<dyn Error>> {
     ├─ static/
     │  ├─ path
     │  ╰─ <*rest>
-    ├─ <*path>
-    │  ╰─ /static
-    ╰─ <*prefix>
-       ╰─ .suffix
+    ╰─ <*path|prefix>
+       ├─ .suffix
+       ╰─ /static
     ");
 
     let search = router.search("/static/path").unwrap();
@@ -853,9 +852,8 @@ fn wildcard_static_ending() -> Result<(), Box<dyn Error>> {
     /
     ╰─ <*namespace_id>
        ╰─ /
-          ├─ <id>
-          │  ╰─ /edit
-          ╰─ <project_id>
+          ╰─ <id|project_id>
+             ╰─ /edit
     ");
 
     // FIXME

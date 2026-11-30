@@ -1,9 +1,10 @@
+use alloc::boxed::Box;
 use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::compiler::Compiler;
 use crate::errors::InsertError;
-use crate::node::Data;
+use crate::node::Route;
 use crate::parser::{Part, Template};
 use crate::router::Router;
 use crate::state::{DynamicState, EndWildcardState, RootState, StaticState, WildcardState};
@@ -48,9 +49,11 @@ impl<T> RouterBuilder<T> {
             });
         }
 
-        self.root.insert(&mut parsed, Data {
+        let names = parsed.names();
+        self.root.insert(&mut parsed, Route {
             data,
             template: template.into(),
+            names,
         });
 
         Ok(())
@@ -81,11 +84,11 @@ impl<T> RouterBuilder<T> {
 #[derive(Clone, Debug)]
 pub(crate) struct BuilderNode<S, T> {
     pub state: S,
-    pub data: Option<Data<T>>,
+    pub data: Option<Route<T>>,
 
     pub static_children: Vec<BuilderNode<StaticState, T>>,
-    pub dynamic_children: Vec<BuilderNode<DynamicState, T>>,
-    pub wildcard_children: Vec<BuilderNode<WildcardState, T>>,
+    pub dynamic_child: Option<Box<BuilderNode<DynamicState, T>>>,
+    pub wildcard_child: Option<Box<BuilderNode<WildcardState, T>>>,
     pub end_wildcard: Option<EndWildcardState<T>>,
 }
 
@@ -96,16 +99,14 @@ impl<S, T> BuilderNode<S, T> {
             data: None,
 
             static_children: Vec::new(),
-            dynamic_children: Vec::new(),
-            wildcard_children: Vec::new(),
+            dynamic_child: None,
+            wildcard_child: None,
             end_wildcard: None,
         }
     }
 
-    pub(crate) fn has_parameters(&self) -> bool {
-        !self.dynamic_children.is_empty()
-            || !self.wildcard_children.is_empty()
-            || self.end_wildcard.is_some()
+    pub(crate) const fn has_parameters(&self) -> bool {
+        self.dynamic_child.is_some() || self.wildcard_child.is_some() || self.end_wildcard.is_some()
     }
 
     pub(crate) fn is_segment_only(&self) -> bool {
@@ -116,7 +117,7 @@ impl<S, T> BuilderNode<S, T> {
                 .all(|child| child.state.prefix.starts_with('/'))
     }
 
-    pub(crate) fn insert(&mut self, template: &mut Template<'_>, data: Data<T>) {
+    pub(crate) fn insert(&mut self, template: &mut Template<'_>, data: Route<T>) {
         let Some(part) = template.parts.pop() else {
             self.data = Some(data);
             return;
@@ -125,14 +126,14 @@ impl<S, T> BuilderNode<S, T> {
         match part {
             Part::Static { prefix } => self.insert_static(template, data, prefix),
             Part::Dynamic { name } => self.insert_dynamic(template, data, name),
-            Part::Wildcard { name } if template.parts.is_empty() => {
-                self.insert_end_wildcard(data, name);
+            Part::Wildcard { .. } if template.parts.is_empty() => {
+                self.insert_end_wildcard(data);
             },
             Part::Wildcard { name } => self.insert_wildcard(template, data, name),
         }
     }
 
-    fn insert_static(&mut self, template: &mut Template<'_>, data: Data<T>, prefix: &str) {
+    fn insert_static(&mut self, template: &mut Template<'_>, data: Route<T>, prefix: &str) {
         let Some(child) = self
             .static_children
             .iter_mut()
@@ -167,8 +168,8 @@ impl<S, T> BuilderNode<S, T> {
             data: child.data.take(),
 
             static_children: core::mem::take(&mut child.static_children),
-            dynamic_children: core::mem::take(&mut child.dynamic_children),
-            wildcard_children: core::mem::take(&mut child.wildcard_children),
+            dynamic_child: child.dynamic_child.take(),
+            wildcard_child: child.wildcard_child.take(),
             end_wildcard: core::mem::take(&mut child.end_wildcard),
         };
 
@@ -184,41 +185,35 @@ impl<S, T> BuilderNode<S, T> {
         }
     }
 
-    fn insert_dynamic(&mut self, template: &mut Template<'_>, data: Data<T>, name: &str) {
-        if let Some(child) = self
-            .dynamic_children
-            .iter_mut()
-            .find(|child| *child.state.name == *name)
-        {
+    fn insert_dynamic(&mut self, template: &mut Template<'_>, data: Route<T>, name: &str) {
+        if let Some(child) = &mut self.dynamic_child {
+            child.state.names.insert(name);
             child.insert(template, data);
         } else {
             let mut child = BuilderNode::new(DynamicState::new(name));
             child.insert(template, data);
 
-            self.dynamic_children.push(child);
+            self.dynamic_child = Some(Box::new(child));
         }
     }
 
-    fn insert_wildcard(&mut self, template: &mut Template<'_>, data: Data<T>, name: &str) {
-        if let Some(child) = self
-            .wildcard_children
-            .iter_mut()
-            .find(|child| *child.state.name == *name)
-        {
+    fn insert_wildcard(&mut self, template: &mut Template<'_>, data: Route<T>, name: &str) {
+        if let Some(child) = &mut self.wildcard_child {
+            child.state.names.insert(name);
             child.insert(template, data);
         } else {
             let mut child = BuilderNode::new(WildcardState::new(name));
             child.insert(template, data);
 
-            self.wildcard_children.push(child);
+            self.wildcard_child = Some(Box::new(child));
         }
     }
 
-    fn insert_end_wildcard(&mut self, data: Data<T>, name: &str) {
-        self.end_wildcard = Some(EndWildcardState::new(name, data));
+    fn insert_end_wildcard(&mut self, data: Route<T>) {
+        self.end_wildcard = Some(EndWildcardState::new(data));
     }
 
-    pub(crate) fn conflict(&self, parts: &[Part<'_>]) -> Option<&Data<T>> {
+    pub(crate) fn conflict(&self, parts: &[Part<'_>]) -> Option<&Route<T>> {
         let Some((part, remaining)) = parts.split_last() else {
             return self.data.as_ref();
         };
@@ -231,7 +226,7 @@ impl<S, T> BuilderNode<S, T> {
         }
     }
 
-    fn conflict_static(&self, parts: &[Part<'_>], prefix: &str) -> Option<&Data<T>> {
+    fn conflict_static(&self, parts: &[Part<'_>], prefix: &str) -> Option<&Route<T>> {
         self.static_children.iter().find_map(|child| {
             let rest = prefix.strip_prefix(&*child.state.prefix)?;
             if rest.is_empty() {
@@ -242,19 +237,15 @@ impl<S, T> BuilderNode<S, T> {
         })
     }
 
-    fn conflict_dynamic(&self, parts: &[Part<'_>]) -> Option<&Data<T>> {
-        self.dynamic_children
-            .iter()
-            .find_map(|child| child.conflict(parts))
+    fn conflict_dynamic(&self, parts: &[Part<'_>]) -> Option<&Route<T>> {
+        self.dynamic_child.as_ref()?.conflict(parts)
     }
 
-    fn conflict_wildcard(&self, parts: &[Part<'_>]) -> Option<&Data<T>> {
-        self.wildcard_children
-            .iter()
-            .find_map(|child| child.conflict(parts))
+    fn conflict_wildcard(&self, parts: &[Part<'_>]) -> Option<&Route<T>> {
+        self.wildcard_child.as_ref()?.conflict(parts)
     }
 
-    fn conflict_end_wildcard(&self) -> Option<&Data<T>> {
+    fn conflict_end_wildcard(&self) -> Option<&Route<T>> {
         self.end_wildcard.as_ref().map(|child| &child.data)
     }
 }
