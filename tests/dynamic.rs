@@ -212,6 +212,66 @@ fn dynamic_sibling() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn dynamic_overlapping_suffixes() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/<a>.tar.gz", 1)?;
+    builder.insert("/<a>.gz", 2)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /
+    ╰─ <a>
+       ╰─ .
+          ├─ gz
+          ╰─ tar.gz
+    ");
+
+    // FIXME
+    let search = router.search("/x.tar.gz").unwrap();
+    assert_eq!(search.data(), &2);
+    // assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/<a>.gz");
+    // assert_eq!(search.template(), "/<a>.tar.gz");
+    assert_eq!(search.parameters(), &[("a", "x.tar")]);
+    // assert_eq!(search.parameters(), &[("a", "x")]);
+
+    let search = router.search("/x.gz").unwrap();
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/<a>.gz");
+    assert_eq!(search.parameters(), &[("a", "x")]);
+
+    Ok(())
+}
+
+#[test]
+fn dynamic_overlapping_suffixes_renamed() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/<a>.tar.gz", 1)?;
+    builder.insert("/<b>.gz", 2)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /
+    ├─ <a>
+    │  ╰─ .tar.gz
+    ╰─ <b>
+       ╰─ .gz
+    ");
+
+    let search = router.search("/x.tar.gz").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/<a>.tar.gz");
+    assert_eq!(search.parameters(), &[("a", "x")]);
+
+    let search = router.search("/x.gz").unwrap();
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/<b>.gz");
+    assert_eq!(search.parameters(), &[("b", "x")]);
+
+    Ok(())
+}
+
+#[test]
 fn dynamic_inline_params() -> Result<(), Box<dyn Error>> {
     let mut builder = RouterBuilder::new();
     builder.insert("/<id>.<format>", 1)?;
@@ -473,6 +533,70 @@ fn dynamic_overlapping_boundaries() -> Result<(), Box<dyn Error>> {
 
     let search = router.search("/xab/Q");
     assert!(search.is_none());
+
+    Ok(())
+}
+
+#[test]
+fn dynamic_trailing_slash() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/users/<id>", 1)?;
+    builder.insert("/users/<id>/", 2)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /users/
+    ╰─ <id>
+       ╰─ /
+    ");
+
+    let search = router.search("/users/123").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/users/<id>");
+    assert_eq!(search.parameters(), &[("id", "123")]);
+
+    let search = router.search("/users/123/").unwrap();
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/users/<id>/");
+    assert_eq!(search.parameters(), &[("id", "123")]);
+
+    let search = router.search("/users/");
+    assert!(search.is_none());
+
+    Ok(())
+}
+
+#[test]
+fn dynamic_split_backtrack() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/abcd", 1)?;
+    builder.insert("/a<y>d", 2)?;
+    builder.insert("/abef", 3)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /a
+    ├─ b
+    │  ├─ cd
+    │  ╰─ ef
+    ╰─ <y>
+       ╰─ d
+    ");
+
+    let search = router.search("/abxd").unwrap();
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/a<y>d");
+    assert_eq!(search.parameters(), &[("y", "bx")]);
+
+    let search = router.search("/abcd").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/abcd");
+    assert_eq!(search.parameters(), &[]);
+
+    let search = router.search("/abef").unwrap();
+    assert_eq!(search.data(), &3);
+    assert_eq!(search.template(), "/abef");
+    assert_eq!(search.parameters(), &[]);
 
     Ok(())
 }

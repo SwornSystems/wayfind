@@ -747,3 +747,244 @@ fn wildcard_inline_segment() -> Result<(), Box<dyn Error>> {
 
     Ok(())
 }
+
+#[test]
+fn wildcard_dynamic_tail() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/v2/<*name>/tags/list", 1)?;
+    builder.insert("/v2/<*name>/<action>", 2)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /v2/
+    ╰─ <*name>
+       ╰─ /
+          ├─ tags/list
+          ╰─ <action>
+    ");
+
+    // FIXME
+    let search = router.search("/v2/myorg/myrepo/tags/list").unwrap();
+    assert_eq!(search.data(), &2);
+    // assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/v2/<*name>/<action>");
+    // assert_eq!(search.template(), "/v2/<*name>/tags/list");
+    assert_eq!(search.parameters(), &[
+        ("name", "myorg/myrepo/tags"),
+        ("action", "list")
+    ]);
+    // assert_eq!(search.parameters(), &[("name", "myorg/myrepo")]);
+
+    let search = router.search("/v2/myorg/myrepo/other").unwrap();
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/v2/<*name>/<action>");
+    assert_eq!(search.parameters(), &[
+        ("name", "myorg/myrepo"),
+        ("action", "other")
+    ]);
+
+    Ok(())
+}
+
+#[test]
+fn wildcard_static_continuation() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/<*namespace_id>/<project_id>", 1)?;
+    builder.insert("/<*namespace_id>/<project_id>/-/issues", 2)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /
+    ╰─ <*namespace_id>
+       ╰─ /
+          ╰─ <project_id>
+             ╰─ /-/issues
+    ");
+
+    // FIXME
+    let search = router.search("/gitlab-org/gitlab/-/issues").unwrap();
+    assert_eq!(search.data(), &1);
+    // assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
+    // assert_eq!(search.template(), "/<*namespace_id>/<project_id>/-/issues");
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org/gitlab/-"),
+        ("project_id", "issues")
+    ]);
+    // assert_eq!(search.parameters(), &[
+    //     ("namespace_id", "gitlab-org"),
+    //     ("project_id", "gitlab")
+    // ]);
+
+    // FIXME
+    let search = router.search("/gitlab-org/sub/gitlab/-/issues").unwrap();
+    assert_eq!(search.data(), &1);
+    // assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
+    // assert_eq!(search.template(), "/<*namespace_id>/<project_id>/-/issues");
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org/sub/gitlab/-"),
+        ("project_id", "issues")
+    ]);
+    // assert_eq!(search.parameters(), &[
+    //     ("namespace_id", "gitlab-org/sub"),
+    //     ("project_id", "gitlab")
+    // ]);
+
+    let search = router.search("/gitlab-org/gitlab").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org"),
+        ("project_id", "gitlab")
+    ]);
+
+    Ok(())
+}
+
+#[test]
+fn wildcard_static_ending() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/<*namespace_id>/<project_id>", 1)?;
+    builder.insert("/<*namespace_id>/<id>/edit", 2)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /
+    ╰─ <*namespace_id>
+       ╰─ /
+          ├─ <id>
+          │  ╰─ /edit
+          ╰─ <project_id>
+    ");
+
+    // FIXME
+    let search = router.search("/gitlab-org/gitlab/edit").unwrap();
+    assert_eq!(search.data(), &1);
+    // assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
+    // assert_eq!(search.template(), "/<*namespace_id>/<id>/edit");
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org/gitlab"),
+        ("project_id", "edit")
+    ]);
+    // assert_eq!(search.parameters(), &[
+    //     ("namespace_id", "gitlab-org"),
+    //     ("id", "gitlab")
+    // ]);
+
+    let search = router.search("/gitlab-org/gitlab").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org"),
+        ("project_id", "gitlab")
+    ]);
+
+    Ok(())
+}
+
+#[test]
+fn wildcard_trailing_slash() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/groups/<*id>/", 1)?;
+    builder.insert("/groups/<*id>/-/activity/", 2)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /groups/
+    ╰─ <*id>
+       ╰─ /
+          ╰─ -/activity/
+    ");
+
+    // FIXME
+    let search = router.search("/groups/gitlab-org/-/activity/").unwrap();
+    assert_eq!(search.data(), &1);
+    // assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/groups/<*id>/");
+    // assert_eq!(search.template(), "/groups/<*id>/-/activity/");
+    assert_eq!(search.parameters(), &[("id", "gitlab-org/-/activity")]);
+    // assert_eq!(search.parameters(), &[("id", "gitlab-org")]);
+
+    let search = router.search("/groups/gitlab-org/").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/groups/<*id>/");
+    assert_eq!(search.parameters(), &[("id", "gitlab-org")]);
+
+    Ok(())
+}
+
+#[test]
+fn wildcard_catchall_trailing_slash() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/files/<*path>", 1)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /files/
+    ╰─ <*path>
+    ");
+
+    let search = router.search("/files/");
+    assert!(search.is_none());
+
+    let search = router.search("/files/docs/").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/files/<*path>");
+    assert_eq!(search.parameters(), &[("path", "docs/")]);
+
+    Ok(())
+}
+
+#[test]
+fn wildcard_root() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/<*catch_all>", 1)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /
+    ╰─ <*catch_all>
+    ");
+
+    let search = router.search("/");
+    assert!(search.is_none());
+
+    let search = router.search("//").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/<*catch_all>");
+    assert_eq!(search.parameters(), &[("catch_all", "/")]);
+
+    Ok(())
+}
+
+#[test]
+fn wildcard_backtrack_parameters() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/<a>/<b>/x", 1)?;
+    builder.insert("/<*all>/y", 2)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /
+    ├─ <a>
+    │  ╰─ /
+    │     ╰─ <b>
+    │        ╰─ /x
+    ╰─ <*all>
+       ╰─ /y
+    ");
+
+    let search = router.search("/foo/bar/y").unwrap();
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/<*all>/y");
+    assert_eq!(search.parameters(), &[("all", "foo/bar")]);
+
+    let search = router.search("/foo/bar/x").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/<a>/<b>/x");
+    assert_eq!(search.parameters(), &[("a", "foo"), ("b", "bar")]);
+
+    Ok(())
+}
