@@ -239,3 +239,59 @@ fn static_empty_segments() -> Result<(), Box<dyn Error>> {
 
     Ok(())
 }
+
+#[test]
+fn static_trailing_slash() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/users", 1)?;
+    builder.insert("/users/", 2)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"
+    /users
+    ╰─ /
+    ");
+
+    let search = router.search("/users").unwrap();
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/users");
+    assert_eq!(search.parameters(), &[]);
+
+    let search = router.search("/users/").unwrap();
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/users/");
+    assert_eq!(search.parameters(), &[]);
+
+    Ok(())
+}
+
+#[test]
+fn static_trailing_slash_exact() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/users", 1)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"/users");
+
+    let search = router.search("/users/");
+    assert!(search.is_none());
+
+    Ok(())
+}
+
+#[test]
+fn static_leading_slash() -> Result<(), Box<dyn Error>> {
+    let mut builder = RouterBuilder::new();
+    builder.insert("/users", 1)?;
+
+    let router = builder.build();
+    insta::assert_snapshot!(router, @"/users");
+
+    let search = router.search("users");
+    assert!(search.is_none());
+
+    let search = router.search("");
+    assert!(search.is_none());
+
+    Ok(())
+}
