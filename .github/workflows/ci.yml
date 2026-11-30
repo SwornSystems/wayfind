@@ -55,6 +55,8 @@ jobs:
 
       - name: Run checks
         run: ./scripts/checks.nu
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   compatibility:
     name: Compatibility
