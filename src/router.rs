@@ -68,6 +68,10 @@ impl<T> Router<T> {
         let mut ctx = SearchContext::new();
         let node = self.root.search(&mut ctx, path)?;
 
+        for ((name, _), route) in ctx.parameters.as_mut_slice().iter_mut().zip(&node.names) {
+            *name = route;
+        }
+
         Some(Match {
             data: &node.data,
             template: &node.template,

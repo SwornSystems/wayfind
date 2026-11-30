@@ -50,11 +50,12 @@ impl SearchContext<'_, '_> {
     }
 }
 
-/// Data stored at a leaf node.
+/// A route stored at a leaf node.
 #[derive(Clone, Debug)]
-pub(crate) struct Data<T> {
+pub(crate) struct Route<T> {
     pub data: T,
     pub template: Box<str>,
+    pub names: Box<[Box<str>]>,
 }
 
 /// Node children search approach.
@@ -70,11 +71,11 @@ pub(crate) enum SearchMode {
 #[derive(Clone, Debug)]
 pub(crate) struct Node<S, T> {
     pub state: S,
-    pub data: Option<Data<T>>,
+    pub data: Option<Route<T>>,
 
     pub static_children: Box<[Node<StaticState, T>]>,
-    pub dynamic_children: Box<[Node<DynamicState, T>]>,
-    pub wildcard_children: Box<[Node<WildcardState, T>]>,
+    pub dynamic_child: Option<Box<Node<DynamicState, T>>>,
+    pub wildcard_child: Option<Box<Node<WildcardState, T>>>,
     pub end_wildcard: Option<Box<EndWildcardState<T>>>,
 
     pub bounds: Bounds,
@@ -89,7 +90,7 @@ impl<S, T> Node<S, T> {
         &'r self,
         ctx: &mut SearchContext<'r, 'p>,
         path: &'p str,
-    ) -> Option<&'r Data<T>> {
+    ) -> Option<&'r Route<T>> {
         self.search_at(ctx, path, 0)
     }
 
@@ -98,7 +99,7 @@ impl<S, T> Node<S, T> {
         ctx: &mut SearchContext<'r, 'p>,
         path: &'p str,
         offset: usize,
-    ) -> Option<&'r Data<T>> {
+    ) -> Option<&'r Route<T>> {
         if offset == path.len() {
             return self.data.as_ref();
         }
@@ -142,7 +143,7 @@ impl<S, T> Node<S, T> {
         ctx: &mut SearchContext<'r, 'p>,
         path: &'p str,
         offset: usize,
-    ) -> Option<&'r Data<T>> {
+    ) -> Option<&'r Route<T>> {
         let (mut child, mut offset) = self.next_static(path, offset)?;
 
         while offset < path.len() {
@@ -181,10 +182,10 @@ impl<S, T> Node<S, T> {
         ctx: &mut SearchContext<'r, 'p>,
         path: &'p str,
         offset: usize,
-    ) -> Option<&'r Data<T>> {
+    ) -> Option<&'r Route<T>> {
         let remaining = &path.as_bytes()[offset..];
 
-        for child in &self.dynamic_children {
+        if let Some(child) = &self.dynamic_child {
             let id = child.state.id;
 
             let window = (ctx.cap(id, offset, remaining.len()) + 1).min(remaining.len());
@@ -193,18 +194,17 @@ impl<S, T> Node<S, T> {
                 None if window == remaining.len() => remaining.len(),
                 Some(_) | None => {
                     ctx.lower(id, offset);
-                    continue;
+                    return None;
                 },
             };
 
             if remaining.len() - limit < child.bounds.lower() {
                 ctx.lower(id, offset);
-                continue;
+                return None;
             }
 
             let boundary = offset + limit;
-            ctx.parameters
-                .push((&child.state.name, &path[offset..boundary]));
+            ctx.parameters.push(("", &path[offset..boundary]));
 
             if let Some(result) = child.search_at(ctx, path, boundary) {
                 return Some(result);
@@ -223,20 +223,20 @@ impl<S, T> Node<S, T> {
         ctx: &mut SearchContext<'r, 'p>,
         path: &'p str,
         offset: usize,
-    ) -> Option<&'r Data<T>> {
+    ) -> Option<&'r Route<T>> {
         let remaining = &path.as_bytes()[offset..];
 
-        for child in &self.dynamic_children {
+        if let Some(child) = &self.dynamic_child {
             let id = child.state.id;
 
             if remaining.len() <= child.bounds.lower() {
                 ctx.lower(id, offset);
-                continue;
+                return None;
             }
 
             if !child.state.reachable.check(&mut ctx.needles, path, offset) {
                 ctx.lower(id, offset);
-                continue;
+                return None;
             }
 
             let max = remaining.len() - child.bounds.lower();
@@ -252,8 +252,7 @@ impl<S, T> Node<S, T> {
                 segment |= limit == Some(position.get());
                 let boundary = offset + position.get();
 
-                ctx.parameters
-                    .push((&child.state.name, &path[offset..boundary]));
+                ctx.parameters.push(("", &path[offset..boundary]));
 
                 if let Some(result) = child.search_at(ctx, path, boundary) {
                     return Some(result);
@@ -268,18 +267,17 @@ impl<S, T> Node<S, T> {
                 None if window == remaining.len() => remaining.len(),
                 Some(_) | None => {
                     ctx.lower(id, offset);
-                    continue;
+                    return None;
                 },
             };
 
             if segment || remaining.len() - limit < child.bounds.lower() {
                 ctx.lower(id, offset);
-                continue;
+                return None;
             }
 
             let boundary = offset + limit;
-            ctx.parameters
-                .push((&child.state.name, &path[offset..boundary]));
+            ctx.parameters.push(("", &path[offset..boundary]));
 
             if let Some(result) = child.search_at(ctx, path, boundary) {
                 return Some(result);
@@ -298,20 +296,20 @@ impl<S, T> Node<S, T> {
         ctx: &mut SearchContext<'r, 'p>,
         path: &'p str,
         offset: usize,
-    ) -> Option<&'r Data<T>> {
+    ) -> Option<&'r Route<T>> {
         let remaining = &path.as_bytes()[offset..];
 
-        for child in &self.wildcard_children {
+        if let Some(child) = &self.wildcard_child {
             let id = child.state.id;
 
             if remaining.len() <= child.bounds.lower() {
                 ctx.lower(id, offset);
-                continue;
+                return None;
             }
 
             if !child.state.reachable.check(&mut ctx.needles, path, offset) {
                 ctx.lower(id, offset);
-                continue;
+                return None;
             }
 
             let max = remaining.len() - child.bounds.lower();
@@ -331,8 +329,7 @@ impl<S, T> Node<S, T> {
 
                 let boundary = offset + position;
 
-                ctx.parameters
-                    .push((&child.state.name, &path[offset..boundary]));
+                ctx.parameters.push(("", &path[offset..boundary]));
 
                 if let Some(result) = child.search_at(ctx, path, boundary) {
                     return Some(result);
@@ -353,20 +350,20 @@ impl<S, T> Node<S, T> {
         ctx: &mut SearchContext<'r, 'p>,
         path: &'p str,
         offset: usize,
-    ) -> Option<&'r Data<T>> {
+    ) -> Option<&'r Route<T>> {
         let remaining = &path.as_bytes()[offset..];
 
-        for child in &self.wildcard_children {
+        if let Some(child) = &self.wildcard_child {
             let id = child.state.id;
 
             if remaining.len() <= child.bounds.lower() {
                 ctx.lower(id, offset);
-                continue;
+                return None;
             }
 
             if !child.state.reachable.check(&mut ctx.needles, path, offset) {
                 ctx.lower(id, offset);
-                continue;
+                return None;
             }
 
             let max = remaining.len() - child.bounds.lower();
@@ -375,8 +372,7 @@ impl<S, T> Node<S, T> {
             for position in child.state.suffixes.positions(remaining, cap) {
                 let boundary = offset + position.get();
 
-                ctx.parameters
-                    .push((&child.state.name, &path[offset..boundary]));
+                ctx.parameters.push(("", &path[offset..boundary]));
 
                 if let Some(result) = child.search_at(ctx, path, boundary) {
                     return Some(result);
@@ -396,9 +392,9 @@ impl<S, T> Node<S, T> {
         ctx: &mut SearchContext<'r, 'p>,
         path: &'p str,
         offset: usize,
-    ) -> Option<&'r Data<T>> {
+    ) -> Option<&'r Route<T>> {
         let child = self.end_wildcard.as_ref()?;
-        ctx.parameters.push((&child.name, &path[offset..]));
+        ctx.parameters.push(("", &path[offset..]));
         Some(&child.data)
     }
 }
@@ -438,8 +434,8 @@ impl<S: fmt::Display, T> fmt::Display for Node<S, T> {
             };
 
             let mut count = node.static_children.len()
-                + node.dynamic_children.len()
-                + node.wildcard_children.len()
+                + usize::from(node.dynamic_child.is_some())
+                + usize::from(node.wildcard_child.is_some())
                 + usize::from(node.end_wildcard.is_some());
 
             for child in &node.static_children {
@@ -447,12 +443,12 @@ impl<S: fmt::Display, T> fmt::Display for Node<S, T> {
                 display_node(f, child, &padding, key.is_empty(), count == 0)?;
             }
 
-            for child in &node.dynamic_children {
+            if let Some(child) = &node.dynamic_child {
                 count -= 1;
                 display_node(f, child, &padding, key.is_empty(), count == 0)?;
             }
 
-            for child in &node.wildcard_children {
+            if let Some(child) = &node.wildcard_child {
                 count -= 1;
                 display_node(f, child, &padding, key.is_empty(), count == 0)?;
             }

@@ -123,6 +123,14 @@ impl<T: Copy, const N: usize> Storage<T, N> {
             Self::Heap(items) => items,
         }
     }
+
+    pub(crate) fn as_mut_slice(&mut self) -> &mut [T] {
+        match self {
+            Self::Empty => &mut [],
+            Self::Inline(items, length) => items.get_mut(..*length).unwrap_or(&mut []),
+            Self::Heap(items) => items,
+        }
+    }
 }
 
 #[cfg(test)]

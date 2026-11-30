@@ -180,11 +180,11 @@ impl Reachable {
 
     /// Yields the reachable constraint groups of parameter children.
     fn parameter_groups<S, T>(node: &Node<S, T>) -> impl Iterator<Item = &[Group]> {
-        node.dynamic_children
+        node.dynamic_child
             .iter()
             .map(|child| &*child.state.reachable.groups)
             .chain(
-                node.wildcard_children
+                node.wildcard_child
                     .iter()
                     .map(|child| &*child.state.reachable.groups),
             )

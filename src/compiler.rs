@@ -8,7 +8,7 @@ use crate::builder::BuilderNode;
 use crate::node::{Node, SearchMode};
 use crate::reachable::Reachable;
 use crate::router::Router;
-use crate::state::{DynamicState, RootState, StaticState, WildcardState};
+use crate::state::{RootState, StaticState};
 use crate::suffixes::Suffixes;
 
 /// Compiles a builder tree into an optimized tree.
@@ -35,26 +35,24 @@ impl Compiler {
             .map(|child| self.compile(child, revisitable))
             .collect();
 
-        let dynamic_inline = !builder
-            .dynamic_children
-            .iter()
-            .all(BuilderNode::is_segment_only);
+        let dynamic_inline = builder
+            .dynamic_child
+            .as_deref()
+            .is_some_and(|child| !child.is_segment_only());
 
-        let wildcard_inline = !builder
-            .wildcard_children
-            .iter()
-            .all(BuilderNode::is_segment_only);
+        let wildcard_inline = builder
+            .wildcard_child
+            .as_deref()
+            .is_some_and(|child| !child.is_segment_only());
 
         let dynamic_revisitable = revisitable || dynamic_inline;
         let wildcard_revisitable = true;
 
-        let mut dynamic_children: Vec<Node<DynamicState, T>> = builder
-            .dynamic_children
-            .into_iter()
-            .map(|child| self.compile(child, dynamic_revisitable))
-            .collect();
+        let mut dynamic_child = builder
+            .dynamic_child
+            .map(|child| Box::new(self.compile(*child, dynamic_revisitable)));
 
-        for child in &mut dynamic_children {
+        if let Some(child) = &mut dynamic_child {
             if revisitable {
                 self.parameters += 1;
                 child.state.id = NonZeroUsize::new(self.parameters);
@@ -64,13 +62,11 @@ impl Compiler {
             child.state.reachable = Reachable::compute(child, &mut self.needles);
         }
 
-        let mut wildcard_children: Vec<Node<WildcardState, T>> = builder
-            .wildcard_children
-            .into_iter()
-            .map(|child| self.compile(child, wildcard_revisitable))
-            .collect();
+        let mut wildcard_child = builder
+            .wildcard_child
+            .map(|child| Box::new(self.compile(*child, wildcard_revisitable)));
 
-        for child in &mut wildcard_children {
+        if let Some(child) = &mut wildcard_child {
             if revisitable {
                 self.parameters += 1;
                 child.state.id = NonZeroUsize::new(self.parameters);
@@ -81,22 +77,6 @@ impl Compiler {
         }
 
         static_children.sort_by(|a, b| a.state.prefix.cmp(&b.state.prefix));
-
-        dynamic_children.sort_by(|a, b| {
-            b.state
-                .suffixes
-                .longest()
-                .cmp(&a.state.suffixes.longest())
-                .then_with(|| a.state.name.cmp(&b.state.name))
-        });
-
-        wildcard_children.sort_by(|a, b| {
-            b.state
-                .suffixes
-                .longest()
-                .cmp(&a.state.suffixes.longest())
-                .then_with(|| a.state.name.cmp(&b.state.name))
-        });
 
         let dynamic_search = if dynamic_inline {
             SearchMode::Inline
@@ -110,17 +90,16 @@ impl Compiler {
             SearchMode::Segment
         };
 
-        let parameterized = !dynamic_children.is_empty()
-            || !wildcard_children.is_empty()
-            || builder.end_wildcard.is_some();
+        let parameterized =
+            dynamic_child.is_some() || wildcard_child.is_some() || builder.end_wildcard.is_some();
 
         let mut node = Node {
             state: builder.state,
             data: builder.data,
 
             static_children: static_children.into_boxed_slice(),
-            dynamic_children: dynamic_children.into_boxed_slice(),
-            wildcard_children: wildcard_children.into_boxed_slice(),
+            dynamic_child,
+            wildcard_child,
             end_wildcard: builder.end_wildcard.map(Box::new),
 
             bounds: Bounds::default(),

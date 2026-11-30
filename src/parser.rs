@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -84,6 +85,18 @@ impl<'a> Template<'a> {
 
         parts.reverse();
         Ok(Self { parts })
+    }
+
+    /// Parameter names in order.
+    pub(crate) fn names(&self) -> Box<[Box<str>]> {
+        self.parts
+            .iter()
+            .rev()
+            .filter_map(|part| match *part {
+                Part::Static { .. } => None,
+                Part::Dynamic { name } | Part::Wildcard { name } => Some(name.into()),
+            })
+            .collect()
     }
 
     fn parse_static_part(template: &'a str, cursor: usize) -> (Part<'a>, usize) {

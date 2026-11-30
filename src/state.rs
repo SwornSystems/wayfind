@@ -1,8 +1,10 @@
 use alloc::boxed::Box;
+use alloc::vec;
+use alloc::vec::Vec;
 use core::fmt;
 use core::num::NonZeroUsize;
 
-use crate::node::Data;
+use crate::node::Route;
 use crate::reachable::Reachable;
 use crate::suffixes::Suffixes;
 
@@ -48,7 +50,7 @@ impl fmt::Display for StaticState {
 #[derive(Clone, Debug)]
 pub(crate) struct DynamicState {
     pub id: Option<NonZeroUsize>,
-    pub name: Box<str>,
+    pub names: Names,
     pub suffixes: Suffixes,
     pub reachable: Reachable,
 }
@@ -57,7 +59,7 @@ impl DynamicState {
     pub(crate) fn new(name: &str) -> Self {
         Self {
             id: None,
-            name: name.into(),
+            names: Names::new(name),
             suffixes: Suffixes::default(),
             reachable: Reachable::default(),
         }
@@ -66,7 +68,7 @@ impl DynamicState {
 
 impl fmt::Display for DynamicState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "<{}>", self.name)
+        write!(f, "<{}>", self.names)
     }
 }
 
@@ -74,7 +76,7 @@ impl fmt::Display for DynamicState {
 #[derive(Clone, Debug)]
 pub(crate) struct WildcardState {
     pub id: Option<NonZeroUsize>,
-    pub name: Box<str>,
+    pub names: Names,
     pub suffixes: Suffixes,
     pub reachable: Reachable,
 }
@@ -83,7 +85,7 @@ impl WildcardState {
     pub(crate) fn new(name: &str) -> Self {
         Self {
             id: None,
-            name: name.into(),
+            names: Names::new(name),
             suffixes: Suffixes::default(),
             reachable: Reachable::default(),
         }
@@ -92,29 +94,50 @@ impl WildcardState {
 
 impl fmt::Display for WildcardState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "<*{}>", self.name)
+        write!(f, "<*{}>", self.names)
     }
 }
 
 /// An end-of-route catch-all wildcard.
 #[derive(Clone, Debug)]
 pub(crate) struct EndWildcardState<T> {
-    pub name: Box<str>,
     /// Stores data directly to avoid the need for the full `Node` machinery.
-    pub data: Data<T>,
+    pub data: Route<T>,
 }
 
 impl<T> EndWildcardState<T> {
-    pub(crate) fn new(name: &str, data: Data<T>) -> Self {
-        Self {
-            name: name.into(),
-            data,
-        }
+    pub(crate) const fn new(data: Route<T>) -> Self {
+        Self { data }
     }
 }
 
 impl<T> fmt::Display for EndWildcardState<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "<*{}>", self.name)
+        let name = self.data.names.last().map_or("", |name| &**name);
+        write!(f, "<*{name}>")
+    }
+}
+
+/// Shared parameter names.
+#[derive(Clone, Debug)]
+pub(crate) struct Names(Vec<Box<str>>);
+
+impl Names {
+    pub(crate) fn new(name: &str) -> Self {
+        Self(vec![name.into()])
+    }
+
+    /// Adds a name, unless already present.
+    pub(crate) fn insert(&mut self, name: &str) {
+        if !self.0.iter().any(|existing| **existing == *name) {
+            self.0.push(name.into());
+            self.0.sort();
+        }
+    }
+}
+
+impl fmt::Display for Names {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0.join("|"))
     }
 }
