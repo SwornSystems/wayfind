@@ -13,6 +13,7 @@ def main []: nothing -> nothing {
 
     # GitHub
     zizmor --pedantic .github
+    gh-actions-lock --verify
 
     # Spellchecking
     typos

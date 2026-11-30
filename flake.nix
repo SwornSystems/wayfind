@@ -119,7 +119,7 @@
 
             # GitHub
             gh
-            pinact
+            gh-actions-lock
             zizmor
 
             # Spellchecking
@@ -192,6 +192,7 @@
             committed
 
             # GitHub
+            gh-actions-lock
             zizmor
 
             # Spellchecking
