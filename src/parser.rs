@@ -1,4 +1,3 @@
-use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -41,7 +40,7 @@ impl<'a> Template<'a> {
         let mut parts = vec![];
         let mut cursor = 0;
 
-        let mut seen_parameters: Vec<(&str, usize)> = Vec::new();
+        let mut parameter_end = None;
 
         while cursor < input.len() {
             match input[cursor] {
@@ -49,24 +48,11 @@ impl<'a> Template<'a> {
                     let (part, next) = Self::parse_parameter_part(template, cursor)?;
 
                     // Check for touching parameters.
-                    if seen_parameters
-                        .last()
-                        .is_some_and(|&(_, last)| cursor == last)
-                    {
+                    if parameter_end == Some(cursor) {
                         return Err(InsertError::TouchingParameters);
                     }
 
-                    // Check for duplicate names.
-                    if let Part::Dynamic { name } | Part::Wildcard { name } = &part {
-                        if seen_parameters.iter().any(|(existing, _)| existing == name) {
-                            return Err(InsertError::DuplicateParameter {
-                                name: String::from(*name),
-                            });
-                        }
-
-                        seen_parameters.push((name, next));
-                    }
-
+                    parameter_end = Some(next);
                     parts.push(part);
                     cursor = next;
                 },
@@ -232,12 +218,6 @@ mod tests {
     fn parser_error_whitespace_parameter() {
         let error = Template::new("/users/<user name>/profile").unwrap_err();
         insta::assert_snapshot!(error, @"invalid parameter name `user name`");
-    }
-
-    #[test]
-    fn parser_error_duplicate_parameter() {
-        let error = Template::new("/users/<id>/posts/<id>").unwrap_err();
-        insta::assert_snapshot!(error, @"duplicate parameter name `id`");
     }
 
     #[test]
