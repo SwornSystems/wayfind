@@ -16,9 +16,11 @@ A speedy, flexible router for Rust.
 
 ## Why another router
 
-Real-world projects often need advanced routing: inline parameters, mid-route wildcards, or compatibility with frameworks such as [Ruby on Rails](https://guides.rubyonrails.org/routing.html) and specifications such as the [OCI Distribution Specification](https://github.com/opencontainers/distribution-spec/blob/main/spec.md).
+`wayfind` is the fastest Rust router according to our benchmarks.
+It achieves this without compromising on features.
+In fact, it offers more routing capabilities than most Rust routers in use.
 
-`wayfind` aims to be competitive with the fastest routers while supporting these features. Unused features don't impact performance.
+This includes inline parameters and mid-route wildcards, expressive enough to handle [Ruby on Rails](https://guides.rubyonrails.org/routing.html) routes or those of the [OCI Distribution Specification](https://github.com/opencontainers/distribution-spec/blob/main/spec.md).
 
 ## Showcase
 
