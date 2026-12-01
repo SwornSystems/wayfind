@@ -9,7 +9,7 @@ use crate::storage::Storage;
 pub struct Match<'r, 'p, T> {
     data: &'r T,
     template: &'r str,
-    parameters: Storage<(&'r str, &'p str), 4>,
+    parameters: Storage<&'p str, 4>,
 }
 
 impl<'r, 'p, T> Match<'r, 'p, T> {
@@ -25,9 +25,9 @@ impl<'r, 'p, T> Match<'r, 'p, T> {
         self.template
     }
 
-    /// The matched parameters as key-value pairs.
+    /// The matched parameter values, in template order.
     #[must_use]
-    pub fn parameters(&self) -> &[(&'r str, &'p str)] {
+    pub fn parameters(&self) -> &[&'p str] {
         self.parameters.as_slice()
     }
 }
@@ -58,7 +58,7 @@ impl<T> Router<T> {
     /// let search = router.search("/users/123").unwrap();
     /// assert_eq!(search.data(), &1);
     /// assert_eq!(search.template(), "/users/<id>");
-    /// assert_eq!(search.parameters(), &[("id", "123")]);
+    /// assert_eq!(search.parameters(), &["123"]);
     ///
     /// assert!(router.search("/not/found").is_none());
     /// # Ok::<_, Box<dyn core::error::Error>>(())
@@ -67,10 +67,6 @@ impl<T> Router<T> {
     pub fn search<'r, 'p>(&'r self, path: &'p str) -> Option<Match<'r, 'p, T>> {
         let mut ctx = SearchContext::new();
         let node = self.root.search(&mut ctx, path)?;
-
-        for ((name, _), route) in ctx.parameters.as_mut_slice().iter_mut().zip(&node.names) {
-            *name = route;
-        }
 
         Some(Match {
             data: &node.data,
