@@ -1,73 +1,98 @@
-use alloc::boxed::Box;
-use core::num::NonZeroUsize;
-
-use memchr::memmem::FinderRev;
-
 use crate::node::Node;
 
-/// A single pre-computed suffix pattern.
-#[derive(Clone, Debug)]
-pub(crate) struct Suffix {
-    bytes: Box<[u8]>,
-    finder: FinderRev<'static>,
-}
+/// Pre-computed byte-scanning strategy.
+#[derive(Clone, Copy, Eq, PartialEq, Debug, Default)]
+pub(crate) enum Suffixes {
+    #[default]
+    Empty,
 
-impl Suffix {
-    fn new(suffix: &str) -> Self {
-        let bytes: Box<[u8]> = suffix.as_bytes().into();
-        let finder = FinderRev::new(&bytes).into_owned();
-        Self { bytes, finder }
-    }
+    One {
+        byte: u8,
+        offset: u16,
+    },
 
-    /// The greatest starting position not exceeding the bound.
-    fn rfind(&self, remaining: &[u8], bound: usize) -> Option<usize> {
-        let upper = (bound + self.bytes.len()).min(remaining.len());
-        self.finder.rfind(&remaining[..upper])
-    }
-}
+    Two {
+        first: u8,
+        second: u8,
+    },
 
-/// Pre-computed suffix patterns for parameter matching.
-#[derive(Clone, Default, Debug)]
-pub(crate) struct Suffixes {
-    edges: Box<[Suffix]>,
+    Three {
+        first: u8,
+        second: u8,
+        third: u8,
+    },
+
+    Many,
 }
 
 impl Suffixes {
-    /// Whether the input starts with any suffix's first edge.
-    pub(crate) fn accepts(&self, after: &[u8]) -> bool {
-        self.edges.iter().any(|edge| {
-            after.len() >= edge.bytes.len() && edge.bytes.iter().zip(after).all(|(a, b)| a == b)
-        })
-    }
-
-    /// Yields candidate boundary positions, walking from right to left.
-    pub(crate) fn positions<'a>(
-        &'a self,
-        remaining: &'a [u8],
-        cap: usize,
-    ) -> impl Iterator<Item = NonZeroUsize> + 'a {
-        let mut limit = cap;
-
-        core::iter::from_fn(move || {
-            let position = self
-                .edges
-                .iter()
-                .filter_map(|edge| edge.rfind(remaining, limit))
-                .max()?;
-
-            limit = position.saturating_sub(1);
-            NonZeroUsize::new(position)
-        })
-    }
-
-    /// Computes the suffixes from a node's static descendants.
+    /// Decide on the scanning strategy.
     pub(crate) fn compute<S, T>(node: &Node<S, T>) -> Self {
-        let edges = node
-            .static_children
-            .iter()
-            .map(|child| Suffix::new(&child.state.prefix))
-            .collect();
+        match node.static_children.as_ref() {
+            [] => Self::Empty,
+            [child] => {
+                let bytes = child.state.prefix.as_bytes();
+                let target = bytes
+                    .iter()
+                    .enumerate()
+                    .rev()
+                    .find(|&(_, &byte)| byte != b'/')
+                    .or_else(|| bytes.iter().enumerate().next_back());
 
-        Self { edges }
+                match target {
+                    Some((index, &byte)) => match u16::try_from(index) {
+                        Ok(offset) => Self::One { byte, offset },
+                        Err(_) => Self::One {
+                            byte: child.state.first,
+                            offset: 0,
+                        },
+                    },
+                    None => Self::Empty,
+                }
+            },
+            [first, second] => Self::Two {
+                first: first.state.first,
+                second: second.state.first,
+            },
+            [first, second, third] => Self::Three {
+                first: first.state.first,
+                second: second.state.first,
+                third: third.state.first,
+            },
+            [_, _, _, _, ..] => Self::Many,
+        }
+    }
+
+    /// Scans for matching static children.
+    #[inline(never)]
+    pub(crate) fn search<R>(
+        self,
+        remaining: &[u8],
+        end: usize,
+        mut visitor: impl FnMut(usize) -> Option<R>,
+    ) -> Option<R> {
+        match self {
+            Self::Empty => None,
+            Self::One { byte, offset } => {
+                let offset = usize::from(offset);
+                let high = (end + offset).min(remaining.len());
+                let window = remaining.get(1 + offset..high)?;
+                memchr::memchr_iter(byte, window).find_map(|found| visitor(1 + found))
+            },
+            Self::Two { first, second } => {
+                let window = remaining.get(1..end)?;
+                memchr::memchr2_iter(first, second, window).find_map(|found| visitor(1 + found))
+            },
+            Self::Three {
+                first,
+                second,
+                third,
+            } => {
+                let window = remaining.get(1..end)?;
+                memchr::memchr3_iter(first, second, third, window)
+                    .find_map(|found| visitor(1 + found))
+            },
+            Self::Many => (1..end).find_map(visitor),
+        }
     }
 }

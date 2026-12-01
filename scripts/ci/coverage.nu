@@ -3,9 +3,7 @@
 
 # Generate a coverage report.
 def main []: nothing -> nothing {
-    load-env {
-        CARGO_PROFILE_DEV_CODEGEN_BACKEND: llvm
-    }
+    hide-env --ignore-errors CARGO_PROFILE_DEV_CODEGEN_BACKEND RUSTDOCFLAGS
 
     cargo llvm-cov --no-report nextest --locked --workspace
     cargo llvm-cov --no-report --doc --locked --workspace

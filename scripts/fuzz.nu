@@ -5,9 +5,9 @@
 def main [
     ...args: string, # Extra arguments for `libFuzzer`.
 ]: nothing -> nothing {
-    load-env {
-        CARGO_PROFILE_DEV_CODEGEN_BACKEND: llvm
+    hide-env --ignore-errors CARGO_PROFILE_DEV_CODEGEN_BACKEND
 
+    load-env {
         # NOTE: Must disable LTO.
         # https://github.com/rust-fuzz/cargo-fuzz/issues/384
         CARGO_PROFILE_RELEASE_LTO: "false"

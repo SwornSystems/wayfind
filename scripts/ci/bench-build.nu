@@ -3,9 +3,7 @@
 
 # Build the benchmarks.
 def main []: nothing -> nothing {
-    load-env {
-        CARGO_PROFILE_DEV_CODEGEN_BACKEND: llvm
-    }
+    hide-env --ignore-errors CARGO_PROFILE_DEV_CODEGEN_BACKEND
 
     cargo codspeed build --locked --workspace
 }

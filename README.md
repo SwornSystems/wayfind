@@ -105,7 +105,7 @@ When searching, each node tries its children in priority order:
 2. dynamic
 3. wildcard
 
-All parameters are greedy, consuming as much of the path as possible.
+All parameters are lazy, consuming as little of the path as possible.
 Parameters never match an empty string.
 
 ### Limitations

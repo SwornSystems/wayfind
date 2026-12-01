@@ -2,10 +2,8 @@ use alloc::boxed::Box;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt;
-use core::num::NonZeroUsize;
 
 use crate::node::{Route, SearchMode};
-use crate::reachable::Reachable;
 use crate::suffixes::Suffixes;
 
 /// Root node of the tree.
@@ -29,6 +27,7 @@ impl fmt::Display for RootState {
 pub(crate) struct StaticState {
     pub prefix: Box<str>,
     pub first: u8,
+    pub parameterized: bool,
 }
 
 impl StaticState {
@@ -36,7 +35,19 @@ impl StaticState {
         Self {
             prefix: prefix.into(),
             first: prefix.bytes().next().unwrap_or_default(),
+            parameterized: false,
         }
+    }
+
+    pub(crate) fn matches(&self, remaining: &[u8]) -> bool {
+        remaining.first() == Some(&self.first)
+            && remaining.len() >= self.prefix.len()
+            && self
+                .prefix
+                .as_bytes()
+                .iter()
+                .zip(remaining)
+                .all(|(left, right)| left == right)
     }
 }
 
@@ -49,21 +60,17 @@ impl fmt::Display for StaticState {
 /// A dynamic parameter.
 #[derive(Clone, Debug)]
 pub(crate) struct DynamicState {
-    pub id: Option<NonZeroUsize>,
+    pub revisitable: bool,
     pub names: Names,
     pub search: SearchMode,
-    pub suffixes: Suffixes,
-    pub reachable: Reachable,
 }
 
 impl DynamicState {
     pub(crate) fn new(name: &str) -> Self {
         Self {
-            id: None,
+            revisitable: false,
             names: Names::new(name),
             search: SearchMode::Segment,
-            suffixes: Suffixes::default(),
-            reachable: Reachable::default(),
         }
     }
 }
@@ -77,21 +84,17 @@ impl fmt::Display for DynamicState {
 /// A mid-route wildcard parameter.
 #[derive(Clone, Debug)]
 pub(crate) struct WildcardState {
-    pub id: Option<NonZeroUsize>,
+    pub revisitable: bool,
     pub names: Names,
-    pub search: SearchMode,
     pub suffixes: Suffixes,
-    pub reachable: Reachable,
 }
 
 impl WildcardState {
     pub(crate) fn new(name: &str) -> Self {
         Self {
-            id: None,
+            revisitable: false,
             names: Names::new(name),
-            search: SearchMode::Segment,
             suffixes: Suffixes::default(),
-            reachable: Reachable::default(),
         }
     }
 }
