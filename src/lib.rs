@@ -109,7 +109,7 @@
 //! 2. Dynamic: `/<id>`
 //! 3. Wildcard: `/<*path>`
 //!
-//! All parameters are greedy, consuming as much of the path as possible.
+//! All parameters are lazy, consuming as little of the path as possible.
 //! Parameters never match an empty string.
 //!
 //! ## Display
@@ -124,18 +124,15 @@ extern crate alloc;
 #[doc = include_str!("../README.md")]
 mod readme_doctests {}
 
-mod bounds;
 mod builder;
 pub use builder::RouterBuilder;
+mod collections;
 mod compiler;
 mod errors;
 pub use errors::InsertError;
-mod needle;
 mod node;
 mod parser;
-mod reachable;
 mod router;
 pub use router::{Match, Router};
 mod state;
-mod storage;
 mod suffixes;

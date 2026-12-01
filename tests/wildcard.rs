@@ -170,7 +170,7 @@ fn wildcard_priority() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn wildcard_greedy() -> Result<(), Box<dyn Error>> {
+fn wildcard_shortest() -> Result<(), Box<dyn Error>> {
     let mut builder = RouterBuilder::new();
     builder.insert("/<*path>/edit/<*rest>", 1)?;
     builder.insert("/<*path>/delete", 2)?;
@@ -196,9 +196,9 @@ fn wildcard_greedy() -> Result<(), Box<dyn Error>> {
     assert_eq!(search.parameters(), &["documents", "summary"]);
 
     let search = router.search("/docs/edit/readme/delete").unwrap();
-    assert_eq!(search.data(), &2);
-    assert_eq!(search.template(), "/<*path>/delete");
-    assert_eq!(search.parameters(), &["docs/edit/readme"]);
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/<*path>/edit/<*rest>");
+    assert_eq!(search.parameters(), &["docs", "readme/delete"]);
 
     Ok(())
 }
@@ -446,7 +446,7 @@ fn wildcard_repeated_anchor() -> Result<(), Box<dyn Error>> {
     let search = router.search("/a/-/b/-/c/-/d/-/end").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*x>/-/<*y>/end");
-    assert_eq!(search.parameters(), &["a/-/b/-/c", "d/-"]);
+    assert_eq!(search.parameters(), &["a", "b/-/c/-/d/-"]);
 
     let search = router.search("/a/-/b/-/c/-/d/-/miss");
     assert!(search.is_none());
@@ -727,14 +727,10 @@ fn wildcard_dynamic_tail() -> Result<(), Box<dyn Error>> {
           ╰─ <action>
     ");
 
-    // FIXME
     let search = router.search("/v2/myorg/myrepo/tags/list").unwrap();
-    assert_eq!(search.data(), &2);
-    // assert_eq!(search.data(), &1);
-    assert_eq!(search.template(), "/v2/<*name>/<action>");
-    // assert_eq!(search.template(), "/v2/<*name>/tags/list");
-    assert_eq!(search.parameters(), &["myorg/myrepo/tags", "list"]);
-    // assert_eq!(search.parameters(), &["myorg/myrepo"]);
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/v2/<*name>/tags/list");
+    assert_eq!(search.parameters(), &["myorg/myrepo"]);
 
     let search = router.search("/v2/myorg/myrepo/other").unwrap();
     assert_eq!(search.data(), &2);
@@ -759,23 +755,15 @@ fn wildcard_static_continuation() -> Result<(), Box<dyn Error>> {
              ╰─ /-/issues
     ");
 
-    // FIXME
     let search = router.search("/gitlab-org/gitlab/-/issues").unwrap();
-    assert_eq!(search.data(), &1);
-    // assert_eq!(search.data(), &2);
-    assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
-    // assert_eq!(search.template(), "/<*namespace_id>/<project_id>/-/issues");
-    assert_eq!(search.parameters(), &["gitlab-org/gitlab/-", "issues"]);
-    // assert_eq!(search.parameters(), &["gitlab-org", "gitlab"]);
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/<*namespace_id>/<project_id>/-/issues");
+    assert_eq!(search.parameters(), &["gitlab-org", "gitlab"]);
 
-    // FIXME
     let search = router.search("/gitlab-org/sub/gitlab/-/issues").unwrap();
-    assert_eq!(search.data(), &1);
-    // assert_eq!(search.data(), &2);
-    assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
-    // assert_eq!(search.template(), "/<*namespace_id>/<project_id>/-/issues");
-    assert_eq!(search.parameters(), &["gitlab-org/sub/gitlab/-", "issues"]);
-    // assert_eq!(search.parameters(), &["gitlab-org/sub", "gitlab"]);
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/<*namespace_id>/<project_id>/-/issues");
+    assert_eq!(search.parameters(), &["gitlab-org/sub", "gitlab"]);
 
     let search = router.search("/gitlab-org/gitlab").unwrap();
     assert_eq!(search.data(), &1);
@@ -800,14 +788,10 @@ fn wildcard_static_ending() -> Result<(), Box<dyn Error>> {
              ╰─ /edit
     ");
 
-    // FIXME
     let search = router.search("/gitlab-org/gitlab/edit").unwrap();
-    assert_eq!(search.data(), &1);
-    // assert_eq!(search.data(), &2);
-    assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
-    // assert_eq!(search.template(), "/<*namespace_id>/<id>/edit");
-    assert_eq!(search.parameters(), &["gitlab-org/gitlab", "edit"]);
-    // assert_eq!(search.parameters(), &["gitlab-org", "gitlab"]);
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/<*namespace_id>/<id>/edit");
+    assert_eq!(search.parameters(), &["gitlab-org", "gitlab"]);
 
     let search = router.search("/gitlab-org/gitlab").unwrap();
     assert_eq!(search.data(), &1);
@@ -831,14 +815,10 @@ fn wildcard_trailing_slash() -> Result<(), Box<dyn Error>> {
           ╰─ -/activity/
     ");
 
-    // FIXME
     let search = router.search("/groups/gitlab-org/-/activity/").unwrap();
-    assert_eq!(search.data(), &1);
-    // assert_eq!(search.data(), &2);
-    assert_eq!(search.template(), "/groups/<*id>/");
-    // assert_eq!(search.template(), "/groups/<*id>/-/activity/");
-    assert_eq!(search.parameters(), &["gitlab-org/-/activity"]);
-    // assert_eq!(search.parameters(), &["gitlab-org"]);
+    assert_eq!(search.data(), &2);
+    assert_eq!(search.template(), "/groups/<*id>/-/activity/");
+    assert_eq!(search.parameters(), &["gitlab-org"]);
 
     let search = router.search("/groups/gitlab-org/").unwrap();
     assert_eq!(search.data(), &1);

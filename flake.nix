@@ -73,6 +73,9 @@
               "-C target-cpu=native"
               "-Z threads=0"
             ];
+            RUSTDOCFLAGS = pkgs.lib.concatStringsSep " " [
+              "-Z codegen-backend=cranelift"
+            ];
 
             # Cargo
             CARGO_UNSTABLE_MIN_PUBLISH_AGE = "true";
@@ -158,6 +161,9 @@
             # Rust
             RUSTFLAGS = pkgs.lib.concatStringsSep " " [
               "-Z threads=0"
+            ];
+            RUSTDOCFLAGS = pkgs.lib.concatStringsSep " " [
+              "-Z codegen-backend=cranelift"
             ];
 
             # Cargo

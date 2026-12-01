@@ -222,14 +222,10 @@ fn dynamic_overlapping_suffixes() -> Result<(), Box<dyn Error>> {
           ╰─ tar.gz
     ");
 
-    // FIXME
     let search = router.search("/x.tar.gz").unwrap();
-    assert_eq!(search.data(), &2);
-    // assert_eq!(search.data(), &1);
-    assert_eq!(search.template(), "/<a>.gz");
-    // assert_eq!(search.template(), "/<a>.tar.gz");
-    assert_eq!(search.parameters(), &["x.tar"]);
-    // assert_eq!(search.parameters(), &["x"]);
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/<a>.tar.gz");
+    assert_eq!(search.parameters(), &["x"]);
 
     let search = router.search("/x.gz").unwrap();
     assert_eq!(search.data(), &2);
@@ -254,14 +250,10 @@ fn dynamic_overlapping_suffixes_renamed() -> Result<(), Box<dyn Error>> {
           ╰─ tar.gz
     ");
 
-    // FIXME
     let search = router.search("/x.tar.gz").unwrap();
-    assert_eq!(search.data(), &2);
-    // assert_eq!(search.data(), &1);
-    assert_eq!(search.template(), "/<b>.gz");
-    // assert_eq!(search.template(), "/<a>.tar.gz");
-    assert_eq!(search.parameters(), &["x.tar"]);
-    // assert_eq!(search.parameters(), &["x"]);
+    assert_eq!(search.data(), &1);
+    assert_eq!(search.template(), "/<a>.tar.gz");
+    assert_eq!(search.parameters(), &["x"]);
 
     let search = router.search("/x.gz").unwrap();
     assert_eq!(search.data(), &2);
@@ -287,7 +279,7 @@ fn dynamic_inline_params() -> Result<(), Box<dyn Error>> {
     let search = router.search("/archive.tar.gz").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<id>.<format>");
-    assert_eq!(search.parameters(), &["archive.tar", "gz"]);
+    assert_eq!(search.parameters(), &["archive", "tar.gz"]);
 
     let search = router.search("/report.pdf").unwrap();
     assert_eq!(search.data(), &1);
@@ -323,7 +315,7 @@ fn dynamic_triple_params() -> Result<(), Box<dyn Error>> {
     let search = router.search("/a.b.c.d").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>.<b>.<c>");
-    assert_eq!(search.parameters(), &["a.b", "c", "d"]);
+    assert_eq!(search.parameters(), &["a", "b", "c.d"]);
 
     let search = router.search("/one.two.");
     assert!(search.is_none());
@@ -381,7 +373,7 @@ fn dynamic_inline_coexistence() -> Result<(), Box<dyn Error>> {
     let search = router.search("/archive.tar.gz").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<id>.<format>");
-    assert_eq!(search.parameters(), &["archive.tar", "gz"]);
+    assert_eq!(search.parameters(), &["archive", "tar.gz"]);
 
     Ok(())
 }

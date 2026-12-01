@@ -103,16 +103,10 @@ impl<S, T> BuilderNode<S, T> {
         }
     }
 
-    pub(crate) const fn has_parameters(&self) -> bool {
-        self.dynamic_child.is_some() || self.wildcard_child.is_some() || self.end_wildcard.is_some()
-    }
-
     pub(crate) fn is_segment_only(&self) -> bool {
-        !self.has_parameters()
-            && self
-                .static_children
-                .iter()
-                .all(|child| child.state.prefix.starts_with('/'))
+        self.static_children
+            .iter()
+            .all(|child| child.state.prefix.starts_with('/'))
     }
 
     pub(crate) fn insert(&mut self, template: &mut Template<'_>, data: Route<T>) {

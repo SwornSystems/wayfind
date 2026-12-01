@@ -3,50 +3,42 @@ use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::ToString as _;
 use core::fmt;
-use core::num::NonZeroUsize;
 
-use crate::bounds::Bounds;
-use crate::needle::NeedleCache;
+use crate::collections::{SmallMap, SmallVec};
 use crate::state::{DynamicState, EndWildcardState, StaticState, WildcardState};
-use crate::storage::Storage;
+use crate::suffixes::Suffixes;
 
 /// Per-search state.
 pub(crate) struct SearchContext<'p> {
-    pub needles: NeedleCache,
-    pub caps: Storage<usize, 8>,
-    pub parameters: Storage<&'p str, 4>,
+    seen: SmallMap<usize, usize, 4>,
+    pub parameters: SmallVec<&'p str, 4>,
 }
 
 impl SearchContext<'_> {
     pub(crate) const fn new() -> Self {
         Self {
-            needles: NeedleCache::new(),
-            caps: Storage::new(),
-            parameters: Storage::new(),
+            seen: SmallMap::new(),
+            parameters: SmallVec::new(),
         }
     }
 
-    /// Caps a boundary scan to exclude everything an earlier visit covered.
-    fn cap(&self, node: Option<NonZeroUsize>, offset: usize, max: usize) -> usize {
-        let Some(node) = node else {
-            return max;
-        };
-
-        match self.caps.get(node.get() - 1) {
-            Some(&current) => max.min(current.saturating_sub(offset + 1)),
-            None => max,
+    /// Returns whether a recorded visit to a revisitable node covers an offset.
+    #[cold]
+    #[inline(never)]
+    fn seen<S, T>(&self, node: &Node<S, T>, offset: usize) -> bool {
+        let key = core::ptr::from_ref(node).addr();
+        match self.seen.get(&key) {
+            Some(&until) => offset <= until,
+            None => false,
         }
     }
 
-    /// Lowers a node's cap after a visit fails.
-    fn lower(&mut self, node: Option<NonZeroUsize>, offset: usize) {
-        let Some(node) = node else {
-            return;
-        };
-
-        if let Some(current) = self.caps.slot(node.get() - 1, usize::MAX) {
-            *current = (*current).min(offset + 1);
-        }
+    /// Records a revisitable node as seen up to an offset.
+    #[cold]
+    #[inline(never)]
+    fn record<S, T>(&mut self, node: &Node<S, T>, until: usize) {
+        let key = core::ptr::from_ref(node).addr();
+        self.seen.insert(key, until);
     }
 }
 
@@ -58,12 +50,12 @@ pub(crate) struct Route<T> {
 }
 
 /// Node children search approach.
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum SearchMode {
     /// All children are whole segments.
     Segment,
     /// Children can have inline suffixes.
-    Inline,
+    Inline(Suffixes),
 }
 
 /// An immutable node in the search tree.
@@ -76,9 +68,6 @@ pub(crate) struct Node<S, T> {
     pub dynamic_child: Option<Box<Node<DynamicState, T>>>,
     pub wildcard_child: Option<Box<Node<WildcardState, T>>>,
     pub end_wildcard: Option<Box<EndWildcardState<T>>>,
-
-    pub bounds: Bounds,
-    pub parameterized: bool,
 }
 
 impl<S, T> Node<S, T> {
@@ -87,7 +76,7 @@ impl<S, T> Node<S, T> {
         ctx: &mut SearchContext<'p>,
         path: &'p str,
     ) -> Option<&'r Route<T>> {
-        self.search_at(ctx, path, 0)
+        self.search_static(ctx, path, 0)
     }
 
     fn search_at<'r, 'p>(
@@ -96,298 +85,148 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        if offset == path.len() {
-            return self.data.as_ref();
+        if !self.static_children.is_empty() {
+            if let Some(result) = self.search_static(ctx, path, offset) {
+                return Some(result);
+            }
         }
 
-        let length = path.len() - offset;
-        if length < self.bounds.lower() || length > self.bounds.upper() {
-            return None;
+        if let Some(child) = self.dynamic_child.as_deref() {
+            if let Some(result) = Self::search_dynamic(child, ctx, path, offset) {
+                return Some(result);
+            }
         }
 
-        if let Some(result) = self.search_static(ctx, path, offset) {
-            return Some(result);
+        if let Some(child) = self.wildcard_child.as_deref() {
+            if let Some(result) = Self::search_wildcard(child, ctx, path, offset) {
+                return Some(result);
+            }
         }
 
-        if !self.parameterized {
-            return None;
+        if let Some(child) = self.end_wildcard.as_deref() {
+            ctx.parameters.push(path.get(offset..)?);
+            return Some(&child.data);
         }
 
-        let dynamic = match self.dynamic_child.as_ref().map(|child| &child.state.search) {
-            Some(SearchMode::Segment) => self.search_dynamic_segment(ctx, path, offset),
-            Some(SearchMode::Inline) => self.search_dynamic_inline(ctx, path, offset),
-            None => None,
-        };
-
-        if let Some(result) = dynamic {
-            return Some(result);
-        }
-
-        let wildcard = match self
-            .wildcard_child
-            .as_ref()
-            .map(|child| &child.state.search)
-        {
-            Some(SearchMode::Segment) => self.search_wildcard_segment(ctx, path, offset),
-            Some(SearchMode::Inline) => self.search_wildcard_inline(ctx, path, offset),
-            None => None,
-        };
-
-        if let Some(result) = wildcard {
-            return Some(result);
-        }
-
-        self.search_end_wildcard(ctx, path, offset)
+        None
     }
 
     fn search_static<'r, 'p>(
         &'r self,
         ctx: &mut SearchContext<'p>,
         path: &'p str,
-        offset: usize,
+        mut offset: usize,
     ) -> Option<&'r Route<T>> {
-        let (mut child, mut offset) = self.next_static(path, offset)?;
+        if offset == path.len() {
+            return self.data.as_ref();
+        }
 
-        while offset < path.len() {
-            if child.parameterized {
+        let mut children = self.static_children.as_ref();
+
+        loop {
+            let remaining = path.as_bytes().get(offset..)?;
+            let child = children
+                .iter()
+                .find(|child| child.state.matches(remaining))?;
+
+            offset += child.state.prefix.len();
+            if offset == path.len() {
+                return child.data.as_ref();
+            }
+
+            if child.state.parameterized {
                 return child.search_at(ctx, path, offset);
             }
 
-            (child, offset) = child.next_static(path, offset)?;
+            children = child.static_children.as_ref();
         }
-
-        child.data.as_ref()
     }
 
-    fn next_static(&self, path: &str, offset: usize) -> Option<(&Node<StaticState, T>, usize)> {
-        let remaining = &path.as_bytes()[offset..];
-        let first = remaining.first()?;
-
-        for child in &self.static_children {
-            if child.state.first != *first {
-                continue;
-            }
-
-            let prefix = child.state.prefix.as_bytes();
-            if remaining.len() < prefix.len() || prefix.iter().zip(remaining).any(|(a, b)| a != b) {
-                continue;
-            }
-
-            return Some((child, offset + prefix.len()));
-        }
-
-        None
-    }
-
-    fn search_dynamic_segment<'r, 'p>(
-        &'r self,
+    fn search_dynamic<'r, 'p>(
+        child: &'r Node<DynamicState, T>,
         ctx: &mut SearchContext<'p>,
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        let child = self.dynamic_child.as_ref()?;
-        let id = child.state.id;
-
-        let remaining = &path.as_bytes()[offset..];
-
-        let window = (ctx.cap(id, offset, remaining.len()) + 1).min(remaining.len());
-        let limit = match memchr::memchr(b'/', &remaining[..window]) {
-            Some(limit) if limit > 0 => limit,
-            None if window == remaining.len() => remaining.len(),
-            Some(_) | None => {
-                ctx.lower(id, offset);
-                return None;
-            },
-        };
-
-        if remaining.len() - limit < child.bounds.lower() {
-            ctx.lower(id, offset);
+        if child.state.revisitable && ctx.seen(child, offset) {
             return None;
         }
 
-        let boundary = offset + limit;
-        ctx.parameters.push(&path[offset..boundary]);
+        let remaining = path.as_bytes().get(offset..)?;
+        let limit = match memchr::memchr(b'/', remaining) {
+            Some(0) => return None,
+            Some(limit) => limit,
+            None => remaining.len(),
+        };
 
-        if let Some(result) = child.search_at(ctx, path, boundary) {
+        // Try inline suffixes within the segment first.
+        if let SearchMode::Inline(suffixes) = child.state.search {
+            if let Some(result) = suffixes.search(remaining, limit, |position| {
+                let boundary = offset + position;
+                ctx.parameters.push(path.get(offset..boundary)?);
+
+                if let Some(result) = child.search_static(ctx, path, boundary) {
+                    return Some(result);
+                }
+
+                ctx.parameters.pop();
+                None
+            }) {
+                return Some(result);
+            }
+        }
+
+        // Try consuming the entire segment.
+        let boundary = offset + limit;
+        ctx.parameters.push(path.get(offset..boundary)?);
+
+        if let Some(result) = child.search_static(ctx, path, boundary) {
             return Some(result);
         }
 
         ctx.parameters.pop();
-        ctx.lower(id, offset);
+
+        if child.state.revisitable {
+            ctx.record(child, boundary);
+        }
+
         None
     }
 
-    #[inline(never)]
-    fn search_dynamic_inline<'r, 'p>(
-        &'r self,
+    fn search_wildcard<'r, 'p>(
+        child: &'r Node<WildcardState, T>,
         ctx: &mut SearchContext<'p>,
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        let child = self.dynamic_child.as_ref()?;
-        let id = child.state.id;
-
-        let remaining = &path.as_bytes()[offset..];
-
-        if remaining.len() <= child.bounds.lower() {
-            ctx.lower(id, offset);
+        if child.state.revisitable && ctx.seen(child, offset) {
             return None;
         }
 
-        if !child.state.reachable.check(&mut ctx.needles, path, offset) {
-            ctx.lower(id, offset);
-            return None;
-        }
+        let remaining = path.as_bytes().get(offset..)?;
+        if let Some(result) = child
+            .state
+            .suffixes
+            .search(remaining, remaining.len(), |position| {
+                let boundary = offset + position;
+                ctx.parameters.push(path.get(offset..boundary)?);
 
-        let max = remaining.len() - child.bounds.lower();
-        let bound = ctx.cap(id, offset, max);
+                if let Some(result) = child.search_static(ctx, path, boundary) {
+                    return Some(result);
+                }
 
-        let window = (bound + 1).min(remaining.len());
-        let limit = memchr::memchr(b'/', &remaining[..window]);
-        let cap = limit.unwrap_or(bound);
-
-        // Try boundaries with known suffix.
-        let mut segment = false;
-        for position in child.state.suffixes.positions(remaining, cap) {
-            segment |= limit == Some(position.get());
-
-            let boundary = offset + position.get();
-            ctx.parameters.push(&path[offset..boundary]);
-
-            if let Some(result) = child.search_at(ctx, path, boundary) {
-                return Some(result);
-            }
-
-            ctx.parameters.pop();
-        }
-
-        // Try the segment end as a boundary.
-        let limit = match limit {
-            Some(limit) if limit > 0 => limit,
-            None if window == remaining.len() => remaining.len(),
-            Some(_) | None => {
-                ctx.lower(id, offset);
-                return None;
-            },
-        };
-
-        if segment || remaining.len() - limit < child.bounds.lower() {
-            ctx.lower(id, offset);
-            return None;
-        }
-
-        let boundary = offset + limit;
-        ctx.parameters.push(&path[offset..boundary]);
-
-        if let Some(result) = child.search_at(ctx, path, boundary) {
+                ctx.parameters.pop();
+                None
+            })
+        {
             return Some(result);
         }
 
-        ctx.parameters.pop();
-        ctx.lower(id, offset);
+        if child.state.revisitable {
+            ctx.record(child, usize::MAX);
+        }
+
         None
-    }
-
-    #[inline(never)]
-    fn search_wildcard_segment<'r, 'p>(
-        &'r self,
-        ctx: &mut SearchContext<'p>,
-        path: &'p str,
-        offset: usize,
-    ) -> Option<&'r Route<T>> {
-        let child = self.wildcard_child.as_ref()?;
-        let id = child.state.id;
-
-        let remaining = &path.as_bytes()[offset..];
-
-        if remaining.len() <= child.bounds.lower() {
-            ctx.lower(id, offset);
-            return None;
-        }
-
-        if !child.state.reachable.check(&mut ctx.needles, path, offset) {
-            ctx.lower(id, offset);
-            return None;
-        }
-
-        let max = remaining.len() - child.bounds.lower();
-        let cap = ctx.cap(id, offset, max);
-        let upper = (cap + 1).min(remaining.len());
-
-        let initial = memchr::memrchr(b'/', &remaining[..upper]);
-        let positions = core::iter::successors(initial, |&position| {
-            memchr::memrchr(b'/', &remaining[..position])
-        });
-
-        for position in positions.take_while(|&position| position > 0) {
-            let after = &remaining[position..];
-            if !child.state.suffixes.accepts(after) {
-                continue;
-            }
-
-            let boundary = offset + position;
-            ctx.parameters.push(&path[offset..boundary]);
-
-            if let Some(result) = child.search_at(ctx, path, boundary) {
-                return Some(result);
-            }
-
-            ctx.parameters.pop();
-        }
-
-        ctx.lower(id, offset);
-        None
-    }
-
-    #[inline(never)]
-    fn search_wildcard_inline<'r, 'p>(
-        &'r self,
-        ctx: &mut SearchContext<'p>,
-        path: &'p str,
-        offset: usize,
-    ) -> Option<&'r Route<T>> {
-        let child = self.wildcard_child.as_ref()?;
-        let id = child.state.id;
-
-        let remaining = &path.as_bytes()[offset..];
-
-        if remaining.len() <= child.bounds.lower() {
-            ctx.lower(id, offset);
-            return None;
-        }
-
-        if !child.state.reachable.check(&mut ctx.needles, path, offset) {
-            ctx.lower(id, offset);
-            return None;
-        }
-
-        let max = remaining.len() - child.bounds.lower();
-        let cap = ctx.cap(id, offset, max);
-
-        for position in child.state.suffixes.positions(remaining, cap) {
-            let boundary = offset + position.get();
-            ctx.parameters.push(&path[offset..boundary]);
-
-            if let Some(result) = child.search_at(ctx, path, boundary) {
-                return Some(result);
-            }
-
-            ctx.parameters.pop();
-        }
-
-        ctx.lower(id, offset);
-        None
-    }
-
-    fn search_end_wildcard<'r, 'p>(
-        &'r self,
-        ctx: &mut SearchContext<'p>,
-        path: &'p str,
-        offset: usize,
-    ) -> Option<&'r Route<T>> {
-        let child = self.end_wildcard.as_ref()?;
-        ctx.parameters.push(&path[offset..]);
-        Some(&child.data)
     }
 }
 
@@ -462,17 +301,17 @@ const _: () = {
     use crate::Match;
     use crate::state::RootState;
 
-    assert!(size_of::<Node<RootState, usize>>() == 88, "root");
-    assert!(size_of::<Node<StaticState, usize>>() == 112, "static");
-    assert!(size_of::<Node<DynamicState, usize>>() == 160, "dynamic");
-    assert!(size_of::<Node<WildcardState, usize>>() == 160, "wildcard");
+    assert!(size_of::<Node<RootState, usize>>() == 64, "root");
+    assert!(size_of::<Node<StaticState, usize>>() == 88, "static");
+    assert!(size_of::<Node<DynamicState, usize>>() == 96, "dynamic");
+    assert!(size_of::<Node<WildcardState, usize>>() == 96, "wildcard");
 
     assert!(size_of::<StaticState>() == 24, "static");
-    assert!(size_of::<DynamicState>() == 72, "dynamic");
-    assert!(size_of::<WildcardState>() == 72, "wildcard");
+    assert!(size_of::<DynamicState>() == 32, "dynamic");
+    assert!(size_of::<WildcardState>() == 32, "wildcard");
     assert!(size_of::<EndWildcardState<usize>>() == 40, "end wildcard");
 
     assert!(size_of::<Route<usize>>() == 24, "route");
-    assert!(size_of::<SearchContext<'_>>() == 304, "search");
+    assert!(size_of::<SearchContext<'_>>() == 160, "search");
     assert!(size_of::<Match<'_, '_, usize>>() == 104, "match");
 };
