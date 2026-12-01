@@ -191,13 +191,13 @@ In a router of 130 templates, benchmark matching 130 paths.
 
 | Library          | `x86_64` | `aarch64` | Allocs |   Memory |
 |:-----------------|---------:|----------:|-------:|---------:|
-| wayfind          | 113.7 µs |  148.9 µs |    103 |  6.46 KB |
-| xitca-router     | 156.3 µs |  214.1 µs |    206 | 26.36 KB |
-| matchit          | 170.6 µs |  227.6 µs |    104 | 13.31 KB |
-| ntex-router      | 219.2 µs |  290.2 µs |    206 | 29.66 KB |
-| path-tree        | 251.0 µs |  319.5 µs |    103 | 13.18 KB |
-| route-recognizer |   1.1 ms |    1.3 ms |   3699 | 208.8 KB |
-| actix-router     |  34.6 ms |   43.4 ms |   7037 | 460.6 KB |
+| wayfind          | 100.7 µs |  140.3 µs |      0 |      0 B |
+| xitca-router     | 142.4 µs |  197.7 µs |    103 | 13.18 KB |
+| matchit          | 156.3 µs |  210.8 µs |      1 |    128 B |
+| ntex-router      | 204.2 µs |  275.1 µs |    103 | 16.48 KB |
+| path-tree        | 231.3 µs |  300.4 µs |      0 |      0 B |
+| route-recognizer |   1.0 ms |    1.2 ms |   3596 | 195.6 KB |
+| actix-router     |  34.6 ms |   43.4 ms |   6934 | 447.4 KB |
 
 ### `path-tree` inspired benches
 
@@ -219,13 +219,13 @@ In a router of 320 templates, benchmark matching 80 paths.
 
 | Library          | `x86_64` | `aarch64` | Allocs |   Memory |
 |:-----------------|---------:|----------:|-------:|---------:|
-| wayfind          |  70.7 µs |   89.5 µs |     58 |  2.53 KB |
-| xitca-router     | 104.8 µs |  138.1 µs |    208 | 25.49 KB |
-| matchit          | 112.7 µs |  149.2 µs |    139 | 17.79 KB |
-| ntex-router      | 136.7 µs |  179.6 µs |    116 | 16.70 KB |
-| path-tree        | 138.9 µs |  183.5 µs |     58 |  7.42 KB |
-| route-recognizer | 961.6 µs |    1.1 ms |   2871 | 191.6 KB |
-| actix-router     |  11.8 ms |   14.8 ms |   2200 | 128.8 KB |
+| wayfind          |  63.0 µs |   84.0 µs |      0 |      0 B |
+| xitca-router     |  96.6 µs |  128.7 µs |    150 | 18.06 KB |
+| matchit          | 104.6 µs |  139.6 µs |     81 | 10.36 KB |
+| path-tree        | 127.9 µs |  172.3 µs |      0 |      0 B |
+| ntex-router      | 129.0 µs |  170.6 µs |     58 |  9.28 KB |
+| route-recognizer | 949.1 µs |    1.1 ms |   2813 | 184.2 KB |
+| actix-router     |  11.8 ms |   14.8 ms |   2142 | 121.4 KB |
 
 ## License
 
