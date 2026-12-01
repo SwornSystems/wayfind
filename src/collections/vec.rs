@@ -20,12 +20,12 @@ impl<T: Copy, const N: usize> SmallVec<T, N> {
             return;
         }
 
-        if let Self::Inline(items, length) = self {
-            if let Some(slot) = items.get_mut(*length) {
-                *slot = item;
-                *length += 1;
-                return;
-            }
+        if let Self::Inline(items, length) = self
+            && let Some(slot) = items.get_mut(*length)
+        {
+            *slot = item;
+            *length += 1;
+            return;
         }
 
         self.push_grow(item);
@@ -56,11 +56,14 @@ impl<T: Copy, const N: usize> SmallVec<T, N> {
         }
     }
 
-    pub(crate) fn as_slice(&self) -> &[T] {
+    pub(crate) const fn as_slice(&self) -> &[T] {
         match self {
             Self::Empty => &[],
-            Self::Inline(items, length) => items.get(..*length).unwrap_or(&[]),
-            Self::Heap(items) => items,
+            Self::Inline(items, length) => match items.split_at_checked(*length) {
+                Some((head, _)) => head,
+                None => &[],
+            },
+            Self::Heap(items) => items.as_slice(),
         }
     }
 }
