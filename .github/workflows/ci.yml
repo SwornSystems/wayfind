@@ -23,6 +23,7 @@ jobs:
       matrix:
         runner:
           - ubuntu-24.04-arm
+          - ubicloud-standard-4
           - ubicloud-standard-4-arm
     runs-on: ${{ matrix.runner }}
     steps:
@@ -175,9 +176,15 @@ jobs:
           path: fuzz/artifacts
 
   benches:
-    name: Benchmarks
+    name: Benchmarks (${{ matrix.runner }})
     needs: setup
-    runs-on: ubicloud-standard-4-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ubicloud-standard-4
+          - ubicloud-standard-4-arm
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read # checkout
       id-token: write # codspeed
