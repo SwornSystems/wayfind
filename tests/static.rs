@@ -22,7 +22,7 @@ fn static_simple() -> Result<(), Box<dyn Error>> {
     let search = router.search("/users").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/users");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/user");
     assert!(search.is_none());
@@ -45,12 +45,12 @@ fn static_overlapping() -> Result<(), Box<dyn Error>> {
     let search = router.search("/user").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/user");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/users").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/users");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/use");
     assert!(search.is_none());
@@ -77,12 +77,12 @@ fn static_overlapping_slash() -> Result<(), Box<dyn Error>> {
     let search = router.search("/user_1").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/user_1");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/user/1").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/user/1");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/user");
     assert!(search.is_none());
@@ -122,12 +122,12 @@ fn static_split_multibyte() -> Result<(), Box<dyn Error>> {
     let search = router.search("/👨‍👩‍👧").unwrap(); // Family: Man, Woman, Girl
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/👨‍👩‍👧");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/👨‍👩‍👦").unwrap(); // Family: Man, Woman, Boy
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/👨‍👩‍👦");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/👨"); // Man
     assert!(search.is_none());
@@ -160,12 +160,12 @@ fn static_case_sensitive() -> Result<(), Box<dyn Error>> {
     let search = router.search("/users").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/users");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/Users").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/Users");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     Ok(())
 }
@@ -181,7 +181,7 @@ fn static_whitespace() -> Result<(), Box<dyn Error>> {
     let search = router.search("/users /items").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/users /items");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/users/items");
     assert!(search.is_none());
@@ -205,12 +205,12 @@ fn static_duplicate_slashes() -> Result<(), Box<dyn Error>> {
     let search = router.search("/users/items").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/users/items");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/users//items").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/users//items");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     Ok(())
 }
@@ -226,7 +226,7 @@ fn static_empty_segments() -> Result<(), Box<dyn Error>> {
     let search = router.search("/users///items").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/users///items");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/users/items");
     assert!(search.is_none());
@@ -255,12 +255,12 @@ fn static_trailing_slash() -> Result<(), Box<dyn Error>> {
     let search = router.search("/users").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/users");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     let search = router.search("/users/").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/users/");
-    assert_eq!(search.parameters(), &[]);
+    assert_eq!(search.parameters(), &[] as &[&str]);
 
     Ok(())
 }

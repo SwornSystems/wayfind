@@ -49,11 +49,9 @@ impl<T> RouterBuilder<T> {
             });
         }
 
-        let names = parsed.names();
         self.root.insert(&mut parsed, Route {
             data,
             template: template.into(),
-            names,
         });
 
         Ok(())
@@ -126,8 +124,8 @@ impl<S, T> BuilderNode<S, T> {
         match part {
             Part::Static { prefix } => self.insert_static(template, data, prefix),
             Part::Dynamic { name } => self.insert_dynamic(template, data, name),
-            Part::Wildcard { .. } if template.parts.is_empty() => {
-                self.insert_end_wildcard(data);
+            Part::Wildcard { name } if template.parts.is_empty() => {
+                self.insert_end_wildcard(data, name);
             },
             Part::Wildcard { name } => self.insert_wildcard(template, data, name),
         }
@@ -209,8 +207,8 @@ impl<S, T> BuilderNode<S, T> {
         }
     }
 
-    fn insert_end_wildcard(&mut self, data: Route<T>) {
-        self.end_wildcard = Some(EndWildcardState::new(data));
+    fn insert_end_wildcard(&mut self, data: Route<T>, name: &str) {
+        self.end_wildcard = Some(EndWildcardState::new(name, data));
     }
 
     pub(crate) fn conflict(&self, parts: &[Part<'_>]) -> Option<&Route<T>> {

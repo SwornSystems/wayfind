@@ -58,15 +58,12 @@
 //! let search = router.search("/users/123").unwrap();
 //! assert_eq!(search.data(), &1);
 //! assert_eq!(search.template(), "/users/<id>");
-//! assert_eq!(search.parameters(), &[("id", "123")]);
+//! assert_eq!(search.parameters(), &["123"]);
 //!
 //! let search = router.search("/users/123/files/my.document.pdf").unwrap();
 //! assert_eq!(search.data(), &2);
 //! assert_eq!(search.template(), "/users/<id>/files/<filename>.pdf");
-//! assert_eq!(search.parameters(), &[
-//!     ("id", "123"),
-//!     ("filename", "my.document")
-//! ]);
+//! assert_eq!(search.parameters(), &["123", "my.document"]);
 //! # Ok::<_, Box<dyn core::error::Error>>(())
 //! ```
 //!
@@ -96,15 +93,12 @@
 //!     .unwrap();
 //! assert_eq!(search.data(), &1);
 //! assert_eq!(search.template(), "/files/<*slug>/delete");
-//! assert_eq!(search.parameters(), &[(
-//!     "slug",
-//!     "documents/reports/annual.pdf"
-//! )]);
+//! assert_eq!(search.parameters(), &["documents/reports/annual.pdf"]);
 //!
 //! let search = router.search("/any/other/path").unwrap();
 //! assert_eq!(search.data(), &2);
 //! assert_eq!(search.template(), "/<*catch_all>");
-//! assert_eq!(search.parameters(), &[("catch_all", "any/other/path")]);
+//! assert_eq!(search.parameters(), &["any/other/path"]);
 //! # Ok::<_, Box<dyn core::error::Error>>(())
 //! ```
 //!

@@ -11,13 +11,13 @@ use crate::state::{DynamicState, EndWildcardState, StaticState, WildcardState};
 use crate::storage::Storage;
 
 /// Per-search state.
-pub(crate) struct SearchContext<'r, 'p> {
+pub(crate) struct SearchContext<'p> {
     pub needles: NeedleCache,
     pub caps: Storage<usize, 8>,
-    pub parameters: Storage<(&'r str, &'p str), 4>,
+    pub parameters: Storage<&'p str, 4>,
 }
 
-impl SearchContext<'_, '_> {
+impl SearchContext<'_> {
     pub(crate) const fn new() -> Self {
         Self {
             needles: NeedleCache::new(),
@@ -55,7 +55,6 @@ impl SearchContext<'_, '_> {
 pub(crate) struct Route<T> {
     pub data: T,
     pub template: Box<str>,
-    pub names: Box<[Box<str>]>,
 }
 
 /// Node children search approach.
@@ -88,7 +87,7 @@ pub(crate) struct Node<S, T> {
 impl<S, T> Node<S, T> {
     pub(crate) fn search<'r, 'p>(
         &'r self,
-        ctx: &mut SearchContext<'r, 'p>,
+        ctx: &mut SearchContext<'p>,
         path: &'p str,
     ) -> Option<&'r Route<T>> {
         self.search_at(ctx, path, 0)
@@ -96,7 +95,7 @@ impl<S, T> Node<S, T> {
 
     fn search_at<'r, 'p>(
         &'r self,
-        ctx: &mut SearchContext<'r, 'p>,
+        ctx: &mut SearchContext<'p>,
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
@@ -140,7 +139,7 @@ impl<S, T> Node<S, T> {
 
     fn search_static<'r, 'p>(
         &'r self,
-        ctx: &mut SearchContext<'r, 'p>,
+        ctx: &mut SearchContext<'p>,
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
@@ -179,7 +178,7 @@ impl<S, T> Node<S, T> {
 
     fn search_dynamic_segment<'r, 'p>(
         &'r self,
-        ctx: &mut SearchContext<'r, 'p>,
+        ctx: &mut SearchContext<'p>,
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
@@ -204,7 +203,7 @@ impl<S, T> Node<S, T> {
             }
 
             let boundary = offset + limit;
-            ctx.parameters.push(("", &path[offset..boundary]));
+            ctx.parameters.push(&path[offset..boundary]);
 
             if let Some(result) = child.search_at(ctx, path, boundary) {
                 return Some(result);
@@ -220,7 +219,7 @@ impl<S, T> Node<S, T> {
     #[inline(never)]
     fn search_dynamic_inline<'r, 'p>(
         &'r self,
-        ctx: &mut SearchContext<'r, 'p>,
+        ctx: &mut SearchContext<'p>,
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
@@ -252,7 +251,7 @@ impl<S, T> Node<S, T> {
                 segment |= limit == Some(position.get());
                 let boundary = offset + position.get();
 
-                ctx.parameters.push(("", &path[offset..boundary]));
+                ctx.parameters.push(&path[offset..boundary]);
 
                 if let Some(result) = child.search_at(ctx, path, boundary) {
                     return Some(result);
@@ -277,7 +276,7 @@ impl<S, T> Node<S, T> {
             }
 
             let boundary = offset + limit;
-            ctx.parameters.push(("", &path[offset..boundary]));
+            ctx.parameters.push(&path[offset..boundary]);
 
             if let Some(result) = child.search_at(ctx, path, boundary) {
                 return Some(result);
@@ -293,7 +292,7 @@ impl<S, T> Node<S, T> {
     #[inline(never)]
     fn search_wildcard_segment<'r, 'p>(
         &'r self,
-        ctx: &mut SearchContext<'r, 'p>,
+        ctx: &mut SearchContext<'p>,
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
@@ -329,7 +328,7 @@ impl<S, T> Node<S, T> {
 
                 let boundary = offset + position;
 
-                ctx.parameters.push(("", &path[offset..boundary]));
+                ctx.parameters.push(&path[offset..boundary]);
 
                 if let Some(result) = child.search_at(ctx, path, boundary) {
                     return Some(result);
@@ -347,7 +346,7 @@ impl<S, T> Node<S, T> {
     #[inline(never)]
     fn search_wildcard_inline<'r, 'p>(
         &'r self,
-        ctx: &mut SearchContext<'r, 'p>,
+        ctx: &mut SearchContext<'p>,
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
@@ -372,7 +371,7 @@ impl<S, T> Node<S, T> {
             for position in child.state.suffixes.positions(remaining, cap) {
                 let boundary = offset + position.get();
 
-                ctx.parameters.push(("", &path[offset..boundary]));
+                ctx.parameters.push(&path[offset..boundary]);
 
                 if let Some(result) = child.search_at(ctx, path, boundary) {
                     return Some(result);
@@ -389,12 +388,12 @@ impl<S, T> Node<S, T> {
 
     fn search_end_wildcard<'r, 'p>(
         &'r self,
-        ctx: &mut SearchContext<'r, 'p>,
+        ctx: &mut SearchContext<'p>,
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
         let child = self.end_wildcard.as_ref()?;
-        ctx.parameters.push(("", &path[offset..]));
+        ctx.parameters.push(&path[offset..]);
         Some(&child.data)
     }
 }

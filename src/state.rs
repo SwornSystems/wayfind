@@ -101,20 +101,23 @@ impl fmt::Display for WildcardState {
 /// An end-of-route catch-all wildcard.
 #[derive(Clone, Debug)]
 pub(crate) struct EndWildcardState<T> {
+    pub name: Box<str>,
     /// Stores data directly to avoid the need for the full `Node` machinery.
     pub data: Route<T>,
 }
 
 impl<T> EndWildcardState<T> {
-    pub(crate) const fn new(data: Route<T>) -> Self {
-        Self { data }
+    pub(crate) fn new(name: &str, data: Route<T>) -> Self {
+        Self {
+            name: name.into(),
+            data,
+        }
     }
 }
 
 impl<T> fmt::Display for EndWildcardState<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = self.data.names.last().map_or("", |name| &**name);
-        write!(f, "<*{name}>")
+        write!(f, "<*{}>", self.name)
     }
 }
 
