@@ -78,9 +78,6 @@ pub(crate) struct Node<S, T> {
     pub end_wildcard: Option<Box<EndWildcardState<T>>>,
 
     pub bounds: Bounds,
-
-    pub dynamic_search: SearchMode,
-    pub wildcard_search: SearchMode,
     pub parameterized: bool,
 }
 
@@ -116,18 +113,24 @@ impl<S, T> Node<S, T> {
             return None;
         }
 
-        let dynamic = match self.dynamic_search {
-            SearchMode::Segment => self.search_dynamic_segment(ctx, path, offset),
-            SearchMode::Inline => self.search_dynamic_inline(ctx, path, offset),
+        let dynamic = match self.dynamic_child.as_ref().map(|child| &child.state.search) {
+            Some(SearchMode::Segment) => self.search_dynamic_segment(ctx, path, offset),
+            Some(SearchMode::Inline) => self.search_dynamic_inline(ctx, path, offset),
+            None => None,
         };
 
         if let Some(result) = dynamic {
             return Some(result);
         }
 
-        let wildcard = match self.wildcard_search {
-            SearchMode::Segment => self.search_wildcard_segment(ctx, path, offset),
-            SearchMode::Inline => self.search_wildcard_inline(ctx, path, offset),
+        let wildcard = match self
+            .wildcard_child
+            .as_ref()
+            .map(|child| &child.state.search)
+        {
+            Some(SearchMode::Segment) => self.search_wildcard_segment(ctx, path, offset),
+            Some(SearchMode::Inline) => self.search_wildcard_inline(ctx, path, offset),
+            None => None,
         };
 
         if let Some(result) = wildcard {

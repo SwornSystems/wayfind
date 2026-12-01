@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::num::NonZeroUsize;
 
-use crate::node::Route;
+use crate::node::{Route, SearchMode};
 use crate::reachable::Reachable;
 use crate::suffixes::Suffixes;
 
@@ -51,6 +51,7 @@ impl fmt::Display for StaticState {
 pub(crate) struct DynamicState {
     pub id: Option<NonZeroUsize>,
     pub names: Names,
+    pub search: SearchMode,
     pub suffixes: Suffixes,
     pub reachable: Reachable,
 }
@@ -60,6 +61,7 @@ impl DynamicState {
         Self {
             id: None,
             names: Names::new(name),
+            search: SearchMode::Segment,
             suffixes: Suffixes::default(),
             reachable: Reachable::default(),
         }
@@ -77,6 +79,7 @@ impl fmt::Display for DynamicState {
 pub(crate) struct WildcardState {
     pub id: Option<NonZeroUsize>,
     pub names: Names,
+    pub search: SearchMode,
     pub suffixes: Suffixes,
     pub reachable: Reachable,
 }
@@ -86,6 +89,7 @@ impl WildcardState {
         Self {
             id: None,
             names: Names::new(name),
+            search: SearchMode::Segment,
             suffixes: Suffixes::default(),
             reachable: Reachable::default(),
         }
