@@ -2,7 +2,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 /// An array with inline storage.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) enum SmallVec<T, const N: usize> {
     Empty,
     Inline([T; N], usize),

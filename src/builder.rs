@@ -1,6 +1,7 @@
 use alloc::boxed::Box;
 use alloc::vec;
 use alloc::vec::Vec;
+use core::fmt;
 
 use crate::compiler::Compiler;
 use crate::errors::InsertError;
@@ -77,6 +78,18 @@ impl<T> RouterBuilder<T> {
     #[must_use]
     pub fn build(self) -> Router<T> {
         Compiler::run(self.root)
+    }
+}
+
+impl<T> Default for RouterBuilder<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<T> fmt::Debug for RouterBuilder<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RouterBuilder").finish_non_exhaustive()
     }
 }
 

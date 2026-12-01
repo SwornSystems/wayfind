@@ -6,7 +6,6 @@ use crate::parameters::Parameters;
 use crate::state::StaticState;
 
 /// Stores data from a successful router match.
-#[derive(Debug)]
 pub struct Match<'r, 'p, T> {
     route: &'r Route<T>,
     parameters: SmallVec<&'p str, 4>,
@@ -29,6 +28,35 @@ impl<'r, 'p, T> Match<'r, 'p, T> {
     #[must_use]
     pub const fn parameters(&self) -> Parameters<'_, 'r, 'p> {
         Parameters::new(&self.route.names, self.parameters.as_slice())
+    }
+}
+
+impl<T> Clone for Match<'_, '_, T> {
+    fn clone(&self) -> Self {
+        Self {
+            route: self.route,
+            parameters: self.parameters.clone(),
+        }
+    }
+}
+
+impl<T: PartialEq> PartialEq for Match<'_, '_, T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.data() == other.data()
+            && self.template() == other.template()
+            && self.parameters() == other.parameters()
+    }
+}
+
+impl<T: Eq> Eq for Match<'_, '_, T> {}
+
+impl<T: fmt::Debug> fmt::Debug for Match<'_, '_, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Match")
+            .field("data", self.data())
+            .field("template", &self.template())
+            .field("parameters", &self.parameters())
+            .finish()
     }
 }
 
@@ -67,6 +95,18 @@ impl<T> Router<T> {
     pub fn search<'r, 'p>(&'r self, path: &'p str) -> Option<Match<'r, 'p, T>> {
         let (route, parameters) = self.root.as_ref()?.search(path)?;
         Some(Match { route, parameters })
+    }
+}
+
+impl<T> Default for Router<T> {
+    fn default() -> Self {
+        Self::new(None)
+    }
+}
+
+impl<T> fmt::Debug for Router<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Router").finish_non_exhaustive()
     }
 }
 
