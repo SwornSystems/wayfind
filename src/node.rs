@@ -456,3 +456,23 @@ impl<S: fmt::Display, T> fmt::Display for Node<S, T> {
         display_node(f, self, "", true, true)
     }
 }
+
+#[cfg(target_pointer_width = "64")]
+const _: () = {
+    use crate::Match;
+    use crate::state::RootState;
+
+    assert!(size_of::<Node<RootState, usize>>() == 88, "root");
+    assert!(size_of::<Node<StaticState, usize>>() == 112, "static");
+    assert!(size_of::<Node<DynamicState, usize>>() == 160, "dynamic");
+    assert!(size_of::<Node<WildcardState, usize>>() == 160, "wildcard");
+
+    assert!(size_of::<StaticState>() == 24, "static");
+    assert!(size_of::<DynamicState>() == 72, "dynamic");
+    assert!(size_of::<WildcardState>() == 72, "wildcard");
+    assert!(size_of::<EndWildcardState<usize>>() == 40, "end wildcard");
+
+    assert!(size_of::<Route<usize>>() == 24, "route");
+    assert!(size_of::<SearchContext<'_>>() == 304, "search");
+    assert!(size_of::<Match<'_, '_, usize>>() == 104, "match");
+};
