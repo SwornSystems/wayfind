@@ -16,12 +16,6 @@ impl RootState {
     }
 }
 
-impl fmt::Display for RootState {
-    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Ok(())
-    }
-}
-
 /// A static prefix.
 #[derive(Clone, Debug)]
 pub(crate) struct StaticState {
@@ -41,13 +35,14 @@ impl StaticState {
 
     pub(crate) fn matches(&self, remaining: &[u8]) -> bool {
         remaining.first() == Some(&self.first)
-            && remaining.len() >= self.prefix.len()
-            && self
-                .prefix
-                .as_bytes()
-                .iter()
-                .zip(remaining)
-                .all(|(left, right)| left == right)
+            && (self.prefix.len() == 1
+                || (remaining.len() >= self.prefix.len()
+                    && self
+                        .prefix
+                        .as_bytes()
+                        .iter()
+                        .zip(remaining)
+                        .all(|(left, right)| left == right)))
     }
 }
 

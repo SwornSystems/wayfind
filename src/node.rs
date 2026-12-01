@@ -1,7 +1,6 @@
 use alloc::borrow::ToOwned as _;
 use alloc::boxed::Box;
 use alloc::format;
-use alloc::string::ToString as _;
 use core::fmt;
 
 use crate::collections::{SmallMap, SmallVec};
@@ -9,13 +8,13 @@ use crate::state::{DynamicState, EndWildcardState, StaticState, WildcardState};
 use crate::suffixes::Suffixes;
 
 /// Per-search state.
-pub(crate) struct SearchContext<'p> {
+struct SearchContext<'p> {
     seen: SmallMap<usize, usize, 4>,
-    pub parameters: SmallVec<&'p str, 4>,
+    parameters: SmallVec<&'p str, 4>,
 }
 
 impl SearchContext<'_> {
-    pub(crate) const fn new() -> Self {
+    const fn new() -> Self {
         Self {
             seen: SmallMap::new(),
             parameters: SmallVec::new(),
@@ -25,8 +24,7 @@ impl SearchContext<'_> {
     /// Returns whether a recorded visit to a revisitable node covers an offset.
     #[cold]
     #[inline(never)]
-    fn seen<S, T>(&self, node: &Node<S, T>, offset: usize) -> bool {
-        let key = core::ptr::from_ref(node).addr();
+    fn seen(&self, key: usize, offset: usize) -> bool {
         match self.seen.get(&key) {
             Some(&until) => offset <= until,
             None => false,
@@ -36,8 +34,7 @@ impl SearchContext<'_> {
     /// Records a revisitable node as seen up to an offset.
     #[cold]
     #[inline(never)]
-    fn record<S, T>(&mut self, node: &Node<S, T>, until: usize) {
-        let key = core::ptr::from_ref(node).addr();
+    fn record(&mut self, key: usize, until: usize) {
         self.seen.insert(key, until);
     }
 }
@@ -70,15 +67,41 @@ pub(crate) struct Node<S, T> {
     pub end_wildcard: Option<Box<EndWildcardState<T>>>,
 }
 
-impl<S, T> Node<S, T> {
+impl<T> Node<StaticState, T> {
     pub(crate) fn search<'r, 'p>(
         &'r self,
-        ctx: &mut SearchContext<'p>,
         path: &'p str,
-    ) -> Option<&'r Route<T>> {
-        self.search_static(ctx, path, 0)
-    }
+    ) -> Option<(&'r Route<T>, SmallVec<&'p str, 4>)> {
+        if !self.state.matches(path.as_bytes()) {
+            return None;
+        }
 
+        let mut node = self;
+        let mut offset = node.state.prefix.len();
+
+        loop {
+            if offset == path.len() {
+                return node.data.as_ref().map(|route| (route, SmallVec::new()));
+            }
+
+            if node.state.parameterized {
+                let mut ctx = SearchContext::new();
+                let route = node.search_at(&mut ctx, path, offset)?;
+                return Some((route, ctx.parameters));
+            }
+
+            let remaining = path.as_bytes().get(offset..)?;
+            node = node
+                .static_children
+                .iter()
+                .find(|child| child.state.matches(remaining))?;
+
+            offset += node.state.prefix.len();
+        }
+    }
+}
+
+impl<S, T> Node<S, T> {
     fn search_at<'r, 'p>(
         &'r self,
         ctx: &mut SearchContext<'p>,
@@ -148,7 +171,8 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        if child.state.revisitable && ctx.seen(child, offset) {
+        let ptr = core::ptr::from_ref(child).addr();
+        if child.state.revisitable && ctx.seen(ptr, offset) {
             return None;
         }
 
@@ -187,7 +211,7 @@ impl<S, T> Node<S, T> {
         ctx.parameters.pop();
 
         if child.state.revisitable {
-            ctx.record(child, boundary);
+            ctx.record(ptr, boundary);
         }
 
         None
@@ -199,7 +223,8 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        if child.state.revisitable && ctx.seen(child, offset) {
+        let ptr = core::ptr::from_ref(child).addr();
+        if child.state.revisitable && ctx.seen(ptr, offset) {
             return None;
         }
 
@@ -223,7 +248,7 @@ impl<S, T> Node<S, T> {
         }
 
         if child.state.revisitable {
-            ctx.record(child, usize::MAX);
+            ctx.record(ptr, usize::MAX);
         }
 
         None
@@ -244,24 +269,19 @@ impl<S: fmt::Display, T> fmt::Display for Node<S, T> {
             is_root: bool,
             is_last: bool,
         ) -> fmt::Result {
-            let key = node.state.to_string();
-            if !key.is_empty() {
-                if is_root {
-                    writeln!(f, "{key}")?;
-                } else {
-                    let branch = if is_last { "╰─" } else { "├─" };
-                    writeln!(f, "{padding}{branch} {key}")?;
-                }
+            if is_root {
+                writeln!(f, "{}", node.state)?;
+            } else {
+                let branch = if is_last { "╰─" } else { "├─" };
+                writeln!(f, "{padding}{branch} {}", node.state)?;
             }
 
-            let padding = if !is_root && !key.is_empty() {
-                if is_last {
-                    format!("{padding}   ")
-                } else {
-                    format!("{padding}│  ")
-                }
-            } else {
+            let padding = if is_root {
                 padding.to_owned()
+            } else if is_last {
+                format!("{padding}   ")
+            } else {
+                format!("{padding}│  ")
             };
 
             let mut count = node.static_children.len()
@@ -271,22 +291,21 @@ impl<S: fmt::Display, T> fmt::Display for Node<S, T> {
 
             for child in &node.static_children {
                 count -= 1;
-                display_node(f, child, &padding, key.is_empty(), count == 0)?;
+                display_node(f, child, &padding, false, count == 0)?;
             }
 
             if let Some(child) = &node.dynamic_child {
                 count -= 1;
-                display_node(f, child, &padding, key.is_empty(), count == 0)?;
+                display_node(f, child, &padding, false, count == 0)?;
             }
 
             if let Some(child) = &node.wildcard_child {
                 count -= 1;
-                display_node(f, child, &padding, key.is_empty(), count == 0)?;
+                display_node(f, child, &padding, false, count == 0)?;
             }
 
             if let Some(child) = &node.end_wildcard {
-                let branch = if key.is_empty() { "" } else { "╰─ " };
-                writeln!(f, "{padding}{branch}{child}")?;
+                writeln!(f, "{padding}╰─ {child}")?;
             }
 
             Ok(())
@@ -298,10 +317,10 @@ impl<S: fmt::Display, T> fmt::Display for Node<S, T> {
 
 #[cfg(target_pointer_width = "64")]
 const _: () = {
-    use crate::Match;
-    use crate::state::RootState;
+    use crate::{Match, Router};
 
-    assert!(size_of::<Node<RootState, usize>>() == 64, "root");
+    assert!(size_of::<Router<usize>>() == 88, "router");
+
     assert!(size_of::<Node<StaticState, usize>>() == 88, "static");
     assert!(size_of::<Node<DynamicState, usize>>() == 96, "dynamic");
     assert!(size_of::<Node<WildcardState, usize>>() == 96, "wildcard");

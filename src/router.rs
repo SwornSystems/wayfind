@@ -1,8 +1,8 @@
 use core::fmt;
 
 use crate::collections::SmallVec;
-use crate::node::{Node, SearchContext};
-use crate::state::RootState;
+use crate::node::Node;
+use crate::state::StaticState;
 
 /// Stores data from a successful router match.
 #[derive(Debug)]
@@ -35,11 +35,11 @@ impl<'r, 'p, T> Match<'r, 'p, T> {
 /// An immutable, optimized router.
 #[derive(Clone)]
 pub struct Router<T> {
-    root: Node<RootState, T>,
+    root: Option<Node<StaticState, T>>,
 }
 
 impl<T> Router<T> {
-    pub(crate) const fn new(root: Node<RootState, T>) -> Self {
+    pub(crate) const fn new(root: Option<Node<StaticState, T>>) -> Self {
         Self { root }
     }
 
@@ -65,19 +65,22 @@ impl<T> Router<T> {
     /// ```
     #[must_use]
     pub fn search<'r, 'p>(&'r self, path: &'p str) -> Option<Match<'r, 'p, T>> {
-        let mut ctx = SearchContext::new();
-        let node = self.root.search(&mut ctx, path)?;
+        let (route, parameters) = self.root.as_ref()?.search(path)?;
 
         Some(Match {
-            data: &node.data,
-            template: &node.template,
-            parameters: ctx.parameters,
+            data: &route.data,
+            template: &route.template,
+            parameters,
         })
     }
 }
 
 impl<T> fmt::Display for Router<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.root)
+        if let Some(root) = &self.root {
+            write!(f, "{root}")?;
+        }
+
+        Ok(())
     }
 }
