@@ -165,7 +165,7 @@ All routers offer a way to return parameters as strings, but some delay the actu
 
 As such, we offer 2 sets of results per benchmark:
 - one with the default behaviour of the router.
-- one with the parameters extracted to `Vec<(&str, &str)>`.
+- one iterating over the parameters as `(&str, &str)`.
 
 See the live results at: https://app.codspeed.io/SwornSystems/wayfind/benchmarks
 
