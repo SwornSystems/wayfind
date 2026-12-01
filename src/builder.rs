@@ -49,9 +49,11 @@ impl<T> RouterBuilder<T> {
             });
         }
 
+        let names = parsed.names();
         self.root.insert(&mut parsed, Route {
             data,
             template: template.into(),
+            names,
         });
 
         Ok(())

@@ -1,14 +1,14 @@
 use core::fmt;
 
 use crate::collections::SmallVec;
-use crate::node::Node;
+use crate::node::{Node, Route};
+use crate::parameters::Parameters;
 use crate::state::StaticState;
 
 /// Stores data from a successful router match.
 #[derive(Debug)]
 pub struct Match<'r, 'p, T> {
-    data: &'r T,
-    template: &'r str,
+    route: &'r Route<T>,
     parameters: SmallVec<&'p str, 4>,
 }
 
@@ -16,19 +16,19 @@ impl<'r, 'p, T> Match<'r, 'p, T> {
     /// A reference to the data associated with the matched template.
     #[must_use]
     pub const fn data(&self) -> &'r T {
-        self.data
+        &self.route.data
     }
 
     /// The matched template string.
     #[must_use]
-    pub const fn template(&self) -> &'r str {
-        self.template
+    pub fn template(&self) -> &'r str {
+        &self.route.template
     }
 
-    /// The matched parameter values, in template order.
+    /// The matched parameters as key-value pairs.
     #[must_use]
-    pub fn parameters(&self) -> &[&'p str] {
-        self.parameters.as_slice()
+    pub fn parameters(&self) -> Parameters<'_, 'r, 'p> {
+        Parameters::new(&self.route.names, self.parameters.as_slice())
     }
 }
 
@@ -58,7 +58,7 @@ impl<T> Router<T> {
     /// let search = router.search("/users/123").unwrap();
     /// assert_eq!(search.data(), &1);
     /// assert_eq!(search.template(), "/users/<id>");
-    /// assert_eq!(search.parameters(), &["123"]);
+    /// assert_eq!(search.parameters(), &[("id", "123")]);
     ///
     /// assert!(router.search("/not/found").is_none());
     /// # Ok::<_, Box<dyn core::error::Error>>(())
@@ -66,12 +66,7 @@ impl<T> Router<T> {
     #[must_use]
     pub fn search<'r, 'p>(&'r self, path: &'p str) -> Option<Match<'r, 'p, T>> {
         let (route, parameters) = self.root.as_ref()?.search(path)?;
-
-        Some(Match {
-            data: &route.data,
-            template: &route.template,
-            parameters,
-        })
+        Some(Match { route, parameters })
     }
 }
 

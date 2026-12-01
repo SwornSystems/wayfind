@@ -25,7 +25,7 @@ fn dynamic_simple() -> Result<(), Box<dyn Error>> {
     let search = router.search("/123").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<id>");
-    assert_eq!(search.parameters(), &["123"]);
+    assert_eq!(search.parameters(), &[("id", "123")]);
 
     let search = router.search("/");
     assert!(search.is_none());
@@ -53,17 +53,21 @@ fn dynamic_multiple() -> Result<(), Box<dyn Error>> {
     let search = router.search("/2024").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<year>");
-    assert_eq!(search.parameters(), &["2024"]);
+    assert_eq!(search.parameters(), &[("year", "2024")]);
 
     let search = router.search("/2024/12").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<year>/<month>");
-    assert_eq!(search.parameters(), &["2024", "12"]);
+    assert_eq!(search.parameters(), &[("year", "2024"), ("month", "12")]);
 
     let search = router.search("/2024/12/01").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/<year>/<month>/<day>");
-    assert_eq!(search.parameters(), &["2024", "12", "01"]);
+    assert_eq!(search.parameters(), &[
+        ("year", "2024"),
+        ("month", "12"),
+        ("day", "01")
+    ]);
 
     Ok(())
 }
@@ -86,22 +90,22 @@ fn dynamic_priority() -> Result<(), Box<dyn Error>> {
     let search = router.search("/robots.txt").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/robots.txt");
-    assert_eq!(search.parameters(), &[] as &[&str]);
+    assert_eq!(search.parameters(), &[]);
 
     let search = router.search("/config.txt").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<name>.txt");
-    assert_eq!(search.parameters(), &["config"]);
+    assert_eq!(search.parameters(), &[("name", "config")]);
 
     let search = router.search("/config.pdf").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/<name>");
-    assert_eq!(search.parameters(), &["config.pdf"]);
+    assert_eq!(search.parameters(), &[("name", "config.pdf")]);
 
     let search = router.search("/.txt").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/<name>");
-    assert_eq!(search.parameters(), &[".txt"]);
+    assert_eq!(search.parameters(), &[("name", ".txt")]);
 
     Ok(())
 }
@@ -117,12 +121,12 @@ fn dynamic_suffix() -> Result<(), Box<dyn Error>> {
     let search = router.search("/hello.txt").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<zzz>.txt");
-    assert_eq!(search.parameters(), &["hello"]);
+    assert_eq!(search.parameters(), &[("zzz", "hello")]);
 
     let search = router.search("/hello.pdf").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<aaa>");
-    assert_eq!(search.parameters(), &["hello.pdf"]);
+    assert_eq!(search.parameters(), &[("aaa", "hello.pdf")]);
 
     Ok(())
 }
@@ -138,12 +142,12 @@ fn dynamic_suffix_reversed() -> Result<(), Box<dyn Error>> {
     let search = router.search("/hello.txt").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<aaa>.txt");
-    assert_eq!(search.parameters(), &["hello"]);
+    assert_eq!(search.parameters(), &[("aaa", "hello")]);
 
     let search = router.search("/hello.pdf").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<zzz>");
-    assert_eq!(search.parameters(), &["hello.pdf"]);
+    assert_eq!(search.parameters(), &[("zzz", "hello.pdf")]);
 
     Ok(())
 }
@@ -160,17 +164,17 @@ fn dynamic_mixed() -> Result<(), Box<dyn Error>> {
     let search = router.search("/hello/one").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>/one");
-    assert_eq!(search.parameters(), &["hello"]);
+    assert_eq!(search.parameters(), &[("a", "hello")]);
 
     let search = router.search("/hello/two").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<b>/two");
-    assert_eq!(search.parameters(), &["hello"]);
+    assert_eq!(search.parameters(), &[("b", "hello")]);
 
     let search = router.search("/hello.json").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/<c>.json");
-    assert_eq!(search.parameters(), &["hello"]);
+    assert_eq!(search.parameters(), &[("c", "hello")]);
 
     Ok(())
 }
@@ -187,22 +191,22 @@ fn dynamic_sibling() -> Result<(), Box<dyn Error>> {
     let search = router.search("/hello.txt").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>.txt");
-    assert_eq!(search.parameters(), &["hello"]);
+    assert_eq!(search.parameters(), &[("a", "hello")]);
 
     let search = router.search("/hello.json").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/<b>.json");
-    assert_eq!(search.parameters(), &["hello"]);
+    assert_eq!(search.parameters(), &[("b", "hello")]);
 
     let search = router.search("/hello.pdf").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<a>");
-    assert_eq!(search.parameters(), &["hello.pdf"]);
+    assert_eq!(search.parameters(), &[("a", "hello.pdf")]);
 
     let search = router.search("/a.txt").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>.txt");
-    assert_eq!(search.parameters(), &["a"]);
+    assert_eq!(search.parameters(), &[("a", "a")]);
 
     Ok(())
 }
@@ -225,12 +229,12 @@ fn dynamic_overlapping_suffixes() -> Result<(), Box<dyn Error>> {
     let search = router.search("/x.tar.gz").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>.tar.gz");
-    assert_eq!(search.parameters(), &["x"]);
+    assert_eq!(search.parameters(), &[("a", "x")]);
 
     let search = router.search("/x.gz").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<a>.gz");
-    assert_eq!(search.parameters(), &["x"]);
+    assert_eq!(search.parameters(), &[("a", "x")]);
 
     Ok(())
 }
@@ -253,12 +257,12 @@ fn dynamic_overlapping_suffixes_renamed() -> Result<(), Box<dyn Error>> {
     let search = router.search("/x.tar.gz").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>.tar.gz");
-    assert_eq!(search.parameters(), &["x"]);
+    assert_eq!(search.parameters(), &[("a", "x")]);
 
     let search = router.search("/x.gz").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<b>.gz");
-    assert_eq!(search.parameters(), &["x"]);
+    assert_eq!(search.parameters(), &[("b", "x")]);
 
     Ok(())
 }
@@ -279,12 +283,15 @@ fn dynamic_inline_params() -> Result<(), Box<dyn Error>> {
     let search = router.search("/archive.tar.gz").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<id>.<format>");
-    assert_eq!(search.parameters(), &["archive", "tar.gz"]);
+    assert_eq!(search.parameters(), &[
+        ("id", "archive"),
+        ("format", "tar.gz")
+    ]);
 
     let search = router.search("/report.pdf").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<id>.<format>");
-    assert_eq!(search.parameters(), &["report", "pdf"]);
+    assert_eq!(search.parameters(), &[("id", "report"), ("format", "pdf")]);
 
     let search = router.search("/nodots");
     assert!(search.is_none());
@@ -310,12 +317,12 @@ fn dynamic_triple_params() -> Result<(), Box<dyn Error>> {
     let search = router.search("/x.y.z").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>.<b>.<c>");
-    assert_eq!(search.parameters(), &["x", "y", "z"]);
+    assert_eq!(search.parameters(), &[("a", "x"), ("b", "y"), ("c", "z")]);
 
     let search = router.search("/a.b.c.d").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>.<b>.<c>");
-    assert_eq!(search.parameters(), &["a", "b", "c.d"]);
+    assert_eq!(search.parameters(), &[("a", "a"), ("b", "b"), ("c", "c.d")]);
 
     let search = router.search("/one.two.");
     assert!(search.is_none());
@@ -339,12 +346,12 @@ fn dynamic_multi_separator() -> Result<(), Box<dyn Error>> {
     let search = router.search("/10...100").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<from>...<to>");
-    assert_eq!(search.parameters(), &["10", "100"]);
+    assert_eq!(search.parameters(), &[("from", "10"), ("to", "100")]);
 
     let search = router.search("/abc...xyz").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<from>...<to>");
-    assert_eq!(search.parameters(), &["abc", "xyz"]);
+    assert_eq!(search.parameters(), &[("from", "abc"), ("to", "xyz")]);
 
     let search = router.search("/nodots");
     assert!(search.is_none());
@@ -363,17 +370,20 @@ fn dynamic_inline_coexistence() -> Result<(), Box<dyn Error>> {
     let search = router.search("/report.txt").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<name>.txt");
-    assert_eq!(search.parameters(), &["report"]);
+    assert_eq!(search.parameters(), &[("name", "report")]);
 
     let search = router.search("/report.pdf").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<id>.<format>");
-    assert_eq!(search.parameters(), &["report", "pdf"]);
+    assert_eq!(search.parameters(), &[("id", "report"), ("format", "pdf")]);
 
     let search = router.search("/archive.tar.gz").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<id>.<format>");
-    assert_eq!(search.parameters(), &["archive", "tar.gz"]);
+    assert_eq!(search.parameters(), &[
+        ("id", "archive"),
+        ("format", "tar.gz")
+    ]);
 
     Ok(())
 }
@@ -389,12 +399,12 @@ fn dynamic_repeated_suffix() -> Result<(), Box<dyn Error>> {
     let search = router.search("/a.txt.txt.txt.txt").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<name>.txt");
-    assert_eq!(search.parameters(), &["a.txt.txt.txt"]);
+    assert_eq!(search.parameters(), &[("name", "a.txt.txt.txt")]);
 
     let search = router.search("/.txt").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<name>");
-    assert_eq!(search.parameters(), &[".txt"]);
+    assert_eq!(search.parameters(), &[("name", ".txt")]);
 
     Ok(())
 }
@@ -416,17 +426,17 @@ fn dynamic_overlapping_suffix() -> Result<(), Box<dyn Error>> {
     let search = router.search("/10...100").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<from>...<to>");
-    assert_eq!(search.parameters(), &["10", "100"]);
+    assert_eq!(search.parameters(), &[("from", "10"), ("to", "100")]);
 
     let search = router.search("/10").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<from>");
-    assert_eq!(search.parameters(), &["10"]);
+    assert_eq!(search.parameters(), &[("from", "10")]);
 
     let search = router.search("/1....").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<from>...<to>");
-    assert_eq!(search.parameters(), &["1", "."]);
+    assert_eq!(search.parameters(), &[("from", "1"), ("to", ".")]);
 
     Ok(())
 }
@@ -441,12 +451,12 @@ fn dynamic_multibyte() -> Result<(), Box<dyn Error>> {
     let search = router.search("/café.txt").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<name>.txt");
-    assert_eq!(search.parameters(), &["café"]);
+    assert_eq!(search.parameters(), &[("name", "café")]);
 
     let search = router.search("/日本語.txt").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<name>.txt");
-    assert_eq!(search.parameters(), &["日本語"]);
+    assert_eq!(search.parameters(), &[("name", "日本語")]);
 
     Ok(())
 }
@@ -515,7 +525,7 @@ fn dynamic_overlapping_boundaries() -> Result<(), Box<dyn Error>> {
     let search = router.search("/xab").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>ab");
-    assert_eq!(search.parameters(), &["x"]);
+    assert_eq!(search.parameters(), &[("a", "x")]);
 
     let search = router.search("/xab/Q");
     assert!(search.is_none());
@@ -539,12 +549,12 @@ fn dynamic_trailing_slash() -> Result<(), Box<dyn Error>> {
     let search = router.search("/users/123").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/users/<id>");
-    assert_eq!(search.parameters(), &["123"]);
+    assert_eq!(search.parameters(), &[("id", "123")]);
 
     let search = router.search("/users/123/").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/users/<id>/");
-    assert_eq!(search.parameters(), &["123"]);
+    assert_eq!(search.parameters(), &[("id", "123")]);
 
     let search = router.search("/users/");
     assert!(search.is_none());
@@ -572,17 +582,17 @@ fn dynamic_split_backtrack() -> Result<(), Box<dyn Error>> {
     let search = router.search("/abxd").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/a<y>d");
-    assert_eq!(search.parameters(), &["bx"]);
+    assert_eq!(search.parameters(), &[("y", "bx")]);
 
     let search = router.search("/abcd").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/abcd");
-    assert_eq!(search.parameters(), &[] as &[&str]);
+    assert_eq!(search.parameters(), &[]);
 
     let search = router.search("/abef").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/abef");
-    assert_eq!(search.parameters(), &[] as &[&str]);
+    assert_eq!(search.parameters(), &[]);
 
     Ok(())
 }
