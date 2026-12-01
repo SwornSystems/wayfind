@@ -12,7 +12,12 @@ pub(crate) struct Compiler;
 
 impl Compiler {
     pub(crate) fn run<T>(builder: BuilderNode<RootState, T>) -> Router<T> {
-        let root = Self::compile(builder, false);
+        let root = builder
+            .static_children
+            .into_iter()
+            .next()
+            .map(|child| Self::compile_static(child, false));
+
         Router::new(root)
     }
 
@@ -20,14 +25,8 @@ impl Compiler {
         let mut static_children: Vec<Node<StaticState, T>> = builder
             .static_children
             .into_iter()
-            .map(|child| Self::compile(child, revisitable))
+            .map(|child| Self::compile_static(child, revisitable))
             .collect();
-
-        for child in &mut static_children {
-            child.state.parameterized = child.dynamic_child.is_some()
-                || child.wildcard_child.is_some()
-                || child.end_wildcard.is_some();
-        }
 
         let dynamic_inline = builder
             .dynamic_child
@@ -69,5 +68,18 @@ impl Compiler {
             wildcard_child,
             end_wildcard: builder.end_wildcard.map(Box::new),
         }
+    }
+
+    fn compile_static<T>(
+        builder: BuilderNode<StaticState, T>,
+        revisitable: bool,
+    ) -> Node<StaticState, T> {
+        let mut compiled = Self::compile(builder, revisitable);
+
+        compiled.state.parameterized = compiled.dynamic_child.is_some()
+            || compiled.wildcard_child.is_some()
+            || compiled.end_wildcard.is_some();
+
+        compiled
     }
 }

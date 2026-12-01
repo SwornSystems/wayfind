@@ -165,15 +165,16 @@ impl<S, T> BuilderNode<S, T> {
             end_wildcard: core::mem::take(&mut child.end_wildcard),
         };
 
-        let new_child_b = BuilderNode::new(StaticState::new(&prefix[common_prefix..]));
         child.state = StaticState::new(&child.state.prefix[..common_prefix]);
 
-        if prefix[common_prefix..].is_empty() {
+        let remainder = &prefix[common_prefix..];
+        if remainder.is_empty() {
             child.static_children = vec![new_child_a];
             child.insert(template, data);
         } else {
+            let mut new_child_b = BuilderNode::new(StaticState::new(remainder));
+            new_child_b.insert(template, data);
             child.static_children = vec![new_child_a, new_child_b];
-            child.static_children[1].insert(template, data);
         }
     }
 
