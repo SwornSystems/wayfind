@@ -29,7 +29,9 @@ fn wayfind_parameters(bencher: divan::Bencher<'_, '_>) {
     bencher.bench(|| {
         for path in black_box(paths()) {
             let output = black_box(router.search(black_box(path)).unwrap());
-            let _parameters: Vec<(&str, &str)> = black_box(output.parameters().iter().collect());
+            for (key, value) in output.parameters().iter() {
+                black_box::<(&str, &str)>((key, value));
+            }
         }
     });
 }
@@ -62,8 +64,9 @@ fn actix_router_parameters(bencher: divan::Bencher<'_, '_>) {
         for path in black_box(paths()) {
             let mut path = actix_router::Path::new(path);
             let _output = black_box(router.recognize(black_box(&mut path)).unwrap());
-            let _parameters: Vec<(&str, &str)> =
-                black_box(path.iter().map(|p| (p.0, p.1)).collect());
+            for (key, value) in path.iter() {
+                black_box::<(&str, &str)>((key, value));
+            }
         }
     });
 }
@@ -92,8 +95,9 @@ fn matchit_parameters(bencher: divan::Bencher<'_, '_>) {
     bencher.bench(|| {
         for path in black_box(paths()) {
             let output = black_box(router.at(black_box(path)).unwrap());
-            let _parameters: Vec<(&str, &str)> =
-                black_box(output.params.iter().map(|p| (p.0, p.1)).collect());
+            for (key, value) in output.params.iter() {
+                black_box::<(&str, &str)>((key, value));
+            }
         }
     });
 }
@@ -126,8 +130,9 @@ fn ntex_router_parameters(bencher: divan::Bencher<'_, '_>) {
         for path in black_box(paths()) {
             let mut path = ntex_router::Path::new(path);
             let _output = black_box(router.recognize(black_box(&mut path)).unwrap());
-            let _parameters: Vec<(&str, &str)> =
-                black_box(path.iter().map(|p| (p.0, p.1)).collect());
+            for (key, value) in &path {
+                black_box::<(&str, &str)>((key, value));
+            }
         }
     });
 }
@@ -156,8 +161,9 @@ fn path_tree_parameters(bencher: divan::Bencher<'_, '_>) {
     bencher.bench(|| {
         for path in black_box(paths()) {
             let output = router.find(path).unwrap();
-            let _parameters: Vec<(&str, &str)> =
-                black_box(output.1.params_iter().map(|p| (p.0, p.1)).collect());
+            for (key, value) in output.1.params_iter() {
+                black_box::<(&str, &str)>((key, value));
+            }
         }
     });
 }
@@ -186,8 +192,9 @@ fn route_recognizer_parameters(bencher: divan::Bencher<'_, '_>) {
     bencher.bench(|| {
         for path in black_box(paths()) {
             let output = router.recognize(path).unwrap();
-            let _parameters: Vec<(&str, &str)> =
-                black_box(output.params().iter().map(|p| (p.0, p.1)).collect());
+            for (key, value) in output.params() {
+                black_box::<(&str, &str)>((key, value));
+            }
         }
     });
 }
@@ -216,8 +223,9 @@ fn xitca_router_parameters(bencher: divan::Bencher<'_, '_>) {
     bencher.bench(|| {
         for path in black_box(paths()) {
             let output = router.at(path).unwrap();
-            let _parameters: Vec<(&str, &str)> =
-                black_box(output.params.iter().map(|p| (p.0, p.1)).collect());
+            for (key, value) in output.params.iter() {
+                black_box::<(&str, &str)>((key, value));
+            }
         }
     });
 }
