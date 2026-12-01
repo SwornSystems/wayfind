@@ -42,7 +42,7 @@ impl Bounds {
         }
 
         // An end-wildcard needs at least 1 byte.
-        if node.end_wildcard.is_some() {
+        if node.end_wildcard().is_some() {
             return 1;
         }
 
@@ -52,13 +52,11 @@ impl Bounds {
             .map(|child| child.state.prefix.len().saturating_add(child.bounds.lower));
 
         let dynamic_lengths = node
-            .dynamic_child
-            .iter()
+            .dynamic_child()
             .map(|child| child.bounds.lower.saturating_add(1));
 
         let wildcard_lengths = node
-            .wildcard_child
-            .iter()
+            .wildcard_child()
             .map(|child| child.bounds.lower.saturating_add(1));
 
         static_lengths
@@ -70,7 +68,7 @@ impl Bounds {
 
     fn compute_upper<S, T>(node: &Node<S, T>) -> usize {
         // Parameters can consume any input.
-        if node.parameterized {
+        if node.parameters.is_some() {
             return usize::MAX;
         }
 

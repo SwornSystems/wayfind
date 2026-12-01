@@ -5,7 +5,7 @@ use core::num::NonZeroUsize;
 
 use crate::bounds::Bounds;
 use crate::builder::BuilderNode;
-use crate::node::{Node, SearchMode};
+use crate::node::{Node, Parameters, SearchMode};
 use crate::reachable::Reachable;
 use crate::router::Router;
 use crate::state::{RootState, StaticState};
@@ -50,7 +50,7 @@ impl Compiler {
 
         let mut dynamic_child = builder
             .dynamic_child
-            .map(|child| Box::new(self.compile(*child, dynamic_revisitable)));
+            .map(|child| self.compile(*child, dynamic_revisitable));
 
         if let Some(child) = &mut dynamic_child {
             if revisitable {
@@ -68,7 +68,7 @@ impl Compiler {
 
         let mut wildcard_child = builder
             .wildcard_child
-            .map(|child| Box::new(self.compile(*child, wildcard_revisitable)));
+            .map(|child| self.compile(*child, wildcard_revisitable));
 
         if let Some(child) = &mut wildcard_child {
             if revisitable {
@@ -86,20 +86,26 @@ impl Compiler {
 
         static_children.sort_by(|a, b| a.state.prefix.cmp(&b.state.prefix));
 
-        let parameterized =
-            dynamic_child.is_some() || wildcard_child.is_some() || builder.end_wildcard.is_some();
+        let parameters = Parameters {
+            dynamic_child,
+            wildcard_child,
+            end_wildcard: builder.end_wildcard,
+        };
+
+        let parameters = if parameters.is_empty() {
+            None
+        } else {
+            Some(Box::new(parameters))
+        };
 
         let mut node = Node {
             state: builder.state,
             data: builder.data,
 
             static_children: static_children.into_boxed_slice(),
-            dynamic_child,
-            wildcard_child,
-            end_wildcard: builder.end_wildcard.map(Box::new),
+            parameters,
 
             bounds: Bounds::default(),
-            parameterized,
         };
 
         node.bounds = Bounds::compute(&node);

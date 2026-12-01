@@ -82,7 +82,7 @@ impl Reachable {
         needles: &mut BTreeMap<Box<str>, usize>,
     ) -> Self {
         // Nodes with data or end wildcards are always reachable.
-        if node.data.is_some() || node.end_wildcard.is_some() {
+        if node.data.is_some() || node.end_wildcard().is_some() {
             return Self::default();
         }
 
@@ -119,7 +119,7 @@ impl Reachable {
         prefix.push_str(&node.state.prefix);
 
         let has_data = node.data.is_some();
-        let has_params = node.parameterized;
+        let has_params = node.parameters.is_some();
 
         // Top level parameters can't be pruned.
         if has_params && prefix.len() <= 1 {
@@ -180,14 +180,14 @@ impl Reachable {
 
     /// Yields the reachable constraint groups of parameter children.
     fn parameter_groups<S, T>(node: &Node<S, T>) -> impl Iterator<Item = &[Group]> {
-        node.dynamic_child
-            .iter()
+        node.dynamic_child()
+            .into_iter()
             .map(|child| &*child.state.reachable.groups)
             .chain(
-                node.wildcard_child
-                    .iter()
+                node.wildcard_child()
+                    .into_iter()
                     .map(|child| &*child.state.reachable.groups),
             )
-            .chain(node.end_wildcard.is_some().then_some(&[] as &[Group]))
+            .chain(node.end_wildcard().is_some().then_some(&[] as &[Group]))
     }
 }

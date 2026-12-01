@@ -66,6 +66,20 @@ pub(crate) enum SearchMode {
     Inline,
 }
 
+/// The parameter children of a node.
+#[derive(Clone, Debug)]
+pub(crate) struct Parameters<T> {
+    pub dynamic_child: Option<Node<DynamicState, T>>,
+    pub wildcard_child: Option<Node<WildcardState, T>>,
+    pub end_wildcard: Option<EndWildcardState<T>>,
+}
+
+impl<T> Parameters<T> {
+    pub(crate) const fn is_empty(&self) -> bool {
+        self.dynamic_child.is_none() && self.wildcard_child.is_none() && self.end_wildcard.is_none()
+    }
+}
+
 /// An immutable node in the search tree.
 #[derive(Clone, Debug)]
 pub(crate) struct Node<S, T> {
@@ -73,15 +87,24 @@ pub(crate) struct Node<S, T> {
     pub data: Option<Route<T>>,
 
     pub static_children: Box<[Node<StaticState, T>]>,
-    pub dynamic_child: Option<Box<Node<DynamicState, T>>>,
-    pub wildcard_child: Option<Box<Node<WildcardState, T>>>,
-    pub end_wildcard: Option<Box<EndWildcardState<T>>>,
+    pub parameters: Option<Box<Parameters<T>>>,
 
     pub bounds: Bounds,
-    pub parameterized: bool,
 }
 
 impl<S, T> Node<S, T> {
+    pub(crate) fn dynamic_child(&self) -> Option<&Node<DynamicState, T>> {
+        self.parameters.as_deref()?.dynamic_child.as_ref()
+    }
+
+    pub(crate) fn wildcard_child(&self) -> Option<&Node<WildcardState, T>> {
+        self.parameters.as_deref()?.wildcard_child.as_ref()
+    }
+
+    pub(crate) fn end_wildcard(&self) -> Option<&EndWildcardState<T>> {
+        self.parameters.as_deref()?.end_wildcard.as_ref()
+    }
+
     pub(crate) fn search<'r, 'p>(
         &'r self,
         ctx: &mut SearchContext<'p>,
@@ -109,11 +132,13 @@ impl<S, T> Node<S, T> {
             return Some(result);
         }
 
-        if !self.parameterized {
-            return None;
-        }
+        let parameters = self.parameters.as_deref()?;
 
-        let dynamic = match self.dynamic_child.as_ref().map(|child| &child.state.search) {
+        let dynamic = match parameters
+            .dynamic_child
+            .as_ref()
+            .map(|child| &child.state.search)
+        {
             Some(SearchMode::Segment) => self.search_dynamic_segment(ctx, path, offset),
             Some(SearchMode::Inline) => self.search_dynamic_inline(ctx, path, offset),
             None => None,
@@ -123,7 +148,7 @@ impl<S, T> Node<S, T> {
             return Some(result);
         }
 
-        let wildcard = match self
+        let wildcard = match parameters
             .wildcard_child
             .as_ref()
             .map(|child| &child.state.search)
@@ -149,7 +174,7 @@ impl<S, T> Node<S, T> {
         let (mut child, mut offset) = self.next_static(path, offset)?;
 
         while offset < path.len() {
-            if child.parameterized {
+            if child.parameters.is_some() {
                 return child.search_at(ctx, path, offset);
             }
 
@@ -185,7 +210,7 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        let child = self.dynamic_child.as_ref()?;
+        let child = self.dynamic_child()?;
         let id = child.state.id;
 
         let remaining = &path.as_bytes()[offset..];
@@ -224,7 +249,7 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        let child = self.dynamic_child.as_ref()?;
+        let child = self.dynamic_child()?;
         let id = child.state.id;
 
         let remaining = &path.as_bytes()[offset..];
@@ -295,7 +320,7 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        let child = self.wildcard_child.as_ref()?;
+        let child = self.wildcard_child()?;
         let id = child.state.id;
 
         let remaining = &path.as_bytes()[offset..];
@@ -346,7 +371,7 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        let child = self.wildcard_child.as_ref()?;
+        let child = self.wildcard_child()?;
         let id = child.state.id;
 
         let remaining = &path.as_bytes()[offset..];
@@ -385,7 +410,7 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        let child = self.end_wildcard.as_ref()?;
+        let child = self.end_wildcard()?;
         ctx.parameters.push(&path[offset..]);
         Some(&child.data)
     }
@@ -426,26 +451,26 @@ impl<S: fmt::Display, T> fmt::Display for Node<S, T> {
             };
 
             let mut count = node.static_children.len()
-                + usize::from(node.dynamic_child.is_some())
-                + usize::from(node.wildcard_child.is_some())
-                + usize::from(node.end_wildcard.is_some());
+                + usize::from(node.dynamic_child().is_some())
+                + usize::from(node.wildcard_child().is_some())
+                + usize::from(node.end_wildcard().is_some());
 
             for child in &node.static_children {
                 count -= 1;
                 display_node(f, child, &padding, key.is_empty(), count == 0)?;
             }
 
-            if let Some(child) = &node.dynamic_child {
+            if let Some(child) = node.dynamic_child() {
                 count -= 1;
                 display_node(f, child, &padding, key.is_empty(), count == 0)?;
             }
 
-            if let Some(child) = &node.wildcard_child {
+            if let Some(child) = node.wildcard_child() {
                 count -= 1;
                 display_node(f, child, &padding, key.is_empty(), count == 0)?;
             }
 
-            if let Some(child) = &node.end_wildcard {
+            if let Some(child) = node.end_wildcard() {
                 let branch = if key.is_empty() { "" } else { "╰─ " };
                 writeln!(f, "{padding}{branch}{child}")?;
             }
@@ -462,10 +487,12 @@ const _: () = {
     use crate::Match;
     use crate::state::RootState;
 
-    assert!(size_of::<Node<RootState, usize>>() == 88, "root");
-    assert!(size_of::<Node<StaticState, usize>>() == 112, "static");
-    assert!(size_of::<Node<DynamicState, usize>>() == 160, "dynamic");
-    assert!(size_of::<Node<WildcardState, usize>>() == 160, "wildcard");
+    assert!(size_of::<Node<RootState, usize>>() == 64, "root");
+    assert!(size_of::<Node<StaticState, usize>>() == 88, "static");
+    assert!(size_of::<Node<DynamicState, usize>>() == 136, "dynamic");
+    assert!(size_of::<Node<WildcardState, usize>>() == 136, "wildcard");
+
+    assert!(size_of::<Parameters<usize>>() == 312, "parameters");
 
     assert!(size_of::<StaticState>() == 24, "static");
     assert!(size_of::<DynamicState>() == 72, "dynamic");
