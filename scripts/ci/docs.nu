@@ -1,5 +1,5 @@
 #!/usr/bin/env nix
-#!nix develop .#ci --command nu
+#!nix develop ../..#ci --command nu
 
 # Build the documentation.
 def main []: nothing -> nothing {

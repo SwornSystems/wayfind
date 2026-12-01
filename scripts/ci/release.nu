@@ -1,5 +1,5 @@
 #!/usr/bin/env nix
-#!nix develop .#ci --command nu
+#!nix develop ../..#ci --command nu
 
 # Publish a release.
 def main []: nothing -> nothing {

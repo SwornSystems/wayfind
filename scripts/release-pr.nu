@@ -1,5 +1,5 @@
 #!/usr/bin/env nix
-#!nix develop --command nu
+#!nix develop .. --command nu
 
 # Open a release pull request.
 def main []: nothing -> nothing {
