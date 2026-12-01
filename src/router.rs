@@ -21,13 +21,13 @@ impl<'r, 'p, T> Match<'r, 'p, T> {
 
     /// The matched template string.
     #[must_use]
-    pub fn template(&self) -> &'r str {
+    pub const fn template(&self) -> &'r str {
         &self.route.template
     }
 
     /// The matched parameters as key-value pairs.
     #[must_use]
-    pub fn parameters(&self) -> Parameters<'_, 'r, 'p> {
+    pub const fn parameters(&self) -> Parameters<'_, 'r, 'p> {
         Parameters::new(&self.route.names, self.parameters.as_slice())
     }
 }

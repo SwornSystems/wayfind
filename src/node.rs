@@ -109,22 +109,22 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
-        if !self.static_children.is_empty() {
-            if let Some(result) = self.search_static(ctx, path, offset) {
-                return Some(result);
-            }
+        if !self.static_children.is_empty()
+            && let Some(result) = self.search_static(ctx, path, offset)
+        {
+            return Some(result);
         }
 
-        if let Some(child) = self.dynamic_child.as_deref() {
-            if let Some(result) = Self::search_dynamic(child, ctx, path, offset) {
-                return Some(result);
-            }
+        if let Some(child) = self.dynamic_child.as_deref()
+            && let Some(result) = Self::search_dynamic(child, ctx, path, offset)
+        {
+            return Some(result);
         }
 
-        if let Some(child) = self.wildcard_child.as_deref() {
-            if let Some(result) = Self::search_wildcard(child, ctx, path, offset) {
-                return Some(result);
-            }
+        if let Some(child) = self.wildcard_child.as_deref()
+            && let Some(result) = Self::search_wildcard(child, ctx, path, offset)
+        {
+            return Some(result);
         }
 
         if let Some(child) = self.end_wildcard.as_deref() {
@@ -185,8 +185,8 @@ impl<S, T> Node<S, T> {
         };
 
         // Try inline suffixes within the segment first.
-        if let SearchMode::Inline(suffixes) = child.state.search {
-            if let Some(result) = suffixes.search(remaining, limit, |position| {
+        if let SearchMode::Inline(suffixes) = child.state.search
+            && let Some(result) = suffixes.search(remaining, limit, |position| {
                 let boundary = offset + position;
                 ctx.parameters.push(path.get(offset..boundary)?);
 
@@ -196,9 +196,9 @@ impl<S, T> Node<S, T> {
 
                 ctx.parameters.pop();
                 None
-            }) {
-                return Some(result);
-            }
+            })
+        {
+            return Some(result);
         }
 
         // Try consuming the entire segment.
