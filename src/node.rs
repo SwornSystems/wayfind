@@ -487,12 +487,12 @@ const _: () = {
     use crate::Match;
     use crate::state::RootState;
 
-    assert!(size_of::<Node<RootState, usize>>() == 64, "root");
-    assert!(size_of::<Node<StaticState, usize>>() == 88, "static");
-    assert!(size_of::<Node<DynamicState, usize>>() == 136, "dynamic");
-    assert!(size_of::<Node<WildcardState, usize>>() == 136, "wildcard");
+    assert!(size_of::<Node<RootState, usize>>() == 56, "root");
+    assert!(size_of::<Node<StaticState, usize>>() == 80, "static");
+    assert!(size_of::<Node<DynamicState, usize>>() == 128, "dynamic");
+    assert!(size_of::<Node<WildcardState, usize>>() == 128, "wildcard");
 
-    assert!(size_of::<Parameters<usize>>() == 312, "parameters");
+    assert!(size_of::<Parameters<usize>>() == 296, "parameters");
 
     assert!(size_of::<StaticState>() == 24, "static");
     assert!(size_of::<DynamicState>() == 72, "dynamic");
