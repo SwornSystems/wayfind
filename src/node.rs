@@ -84,7 +84,7 @@ impl<T> Parameters<T> {
 #[derive(Clone, Debug)]
 pub(crate) struct Node<S, T> {
     pub state: S,
-    pub data: Option<Route<T>>,
+    pub data: Option<Box<Route<T>>>,
 
     pub static_children: Box<[Node<StaticState, T>]>,
     pub parameters: Option<Box<Parameters<T>>>,
@@ -120,7 +120,7 @@ impl<S, T> Node<S, T> {
         offset: usize,
     ) -> Option<&'r Route<T>> {
         if offset == path.len() {
-            return self.data.as_ref();
+            return self.data.as_deref();
         }
 
         let length = path.len() - offset;
@@ -181,7 +181,7 @@ impl<S, T> Node<S, T> {
             (child, offset) = child.next_static(path, offset)?;
         }
 
-        child.data.as_ref()
+        child.data.as_deref()
     }
 
     fn next_static(&self, path: &str, offset: usize) -> Option<(&Node<StaticState, T>, usize)> {
@@ -487,12 +487,12 @@ const _: () = {
     use crate::Match;
     use crate::state::RootState;
 
-    assert!(size_of::<Node<RootState, usize>>() == 56, "root");
-    assert!(size_of::<Node<StaticState, usize>>() == 80, "static");
-    assert!(size_of::<Node<DynamicState, usize>>() == 128, "dynamic");
-    assert!(size_of::<Node<WildcardState, usize>>() == 128, "wildcard");
+    assert!(size_of::<Node<RootState, usize>>() == 40, "root");
+    assert!(size_of::<Node<StaticState, usize>>() == 64, "static");
+    assert!(size_of::<Node<DynamicState, usize>>() == 112, "dynamic");
+    assert!(size_of::<Node<WildcardState, usize>>() == 112, "wildcard");
 
-    assert!(size_of::<Parameters<usize>>() == 296, "parameters");
+    assert!(size_of::<Parameters<usize>>() == 264, "parameters");
 
     assert!(size_of::<StaticState>() == 24, "static");
     assert!(size_of::<DynamicState>() == 72, "dynamic");

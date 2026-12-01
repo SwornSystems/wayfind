@@ -100,7 +100,7 @@ impl Compiler {
 
         let mut node = Node {
             state: builder.state,
-            data: builder.data,
+            data: builder.data.map(Box::new),
 
             static_children: static_children.into_boxed_slice(),
             parameters,
