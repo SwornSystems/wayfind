@@ -58,6 +58,10 @@ impl Compiler {
                 child.state.id = NonZeroUsize::new(self.parameters);
             }
 
+            if dynamic_inline {
+                child.state.search = SearchMode::Inline;
+            }
+
             child.state.suffixes = Suffixes::compute(child);
             child.state.reachable = Reachable::compute(child, &mut self.needles);
         }
@@ -72,23 +76,15 @@ impl Compiler {
                 child.state.id = NonZeroUsize::new(self.parameters);
             }
 
+            if wildcard_inline {
+                child.state.search = SearchMode::Inline;
+            }
+
             child.state.suffixes = Suffixes::compute(child);
             child.state.reachable = Reachable::compute(child, &mut self.needles);
         }
 
         static_children.sort_by(|a, b| a.state.prefix.cmp(&b.state.prefix));
-
-        let dynamic_search = if dynamic_inline {
-            SearchMode::Inline
-        } else {
-            SearchMode::Segment
-        };
-
-        let wildcard_search = if wildcard_inline {
-            SearchMode::Inline
-        } else {
-            SearchMode::Segment
-        };
 
         let parameterized =
             dynamic_child.is_some() || wildcard_child.is_some() || builder.end_wildcard.is_some();
@@ -103,9 +99,6 @@ impl Compiler {
             end_wildcard: builder.end_wildcard.map(Box::new),
 
             bounds: Bounds::default(),
-
-            dynamic_search,
-            wildcard_search,
             parameterized,
         };
 
