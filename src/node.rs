@@ -182,37 +182,35 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
+        let child = self.dynamic_child.as_ref()?;
+        let id = child.state.id;
+
         let remaining = &path.as_bytes()[offset..];
 
-        if let Some(child) = &self.dynamic_child {
-            let id = child.state.id;
-
-            let window = (ctx.cap(id, offset, remaining.len()) + 1).min(remaining.len());
-            let limit = match memchr::memchr(b'/', &remaining[..window]) {
-                Some(limit) if limit > 0 => limit,
-                None if window == remaining.len() => remaining.len(),
-                Some(_) | None => {
-                    ctx.lower(id, offset);
-                    return None;
-                },
-            };
-
-            if remaining.len() - limit < child.bounds.lower() {
+        let window = (ctx.cap(id, offset, remaining.len()) + 1).min(remaining.len());
+        let limit = match memchr::memchr(b'/', &remaining[..window]) {
+            Some(limit) if limit > 0 => limit,
+            None if window == remaining.len() => remaining.len(),
+            Some(_) | None => {
                 ctx.lower(id, offset);
                 return None;
-            }
+            },
+        };
 
-            let boundary = offset + limit;
-            ctx.parameters.push(&path[offset..boundary]);
-
-            if let Some(result) = child.search_at(ctx, path, boundary) {
-                return Some(result);
-            }
-
-            ctx.parameters.pop();
+        if remaining.len() - limit < child.bounds.lower() {
             ctx.lower(id, offset);
+            return None;
         }
 
+        let boundary = offset + limit;
+        ctx.parameters.push(&path[offset..boundary]);
+
+        if let Some(result) = child.search_at(ctx, path, boundary) {
+            return Some(result);
+        }
+
+        ctx.parameters.pop();
+        ctx.lower(id, offset);
         None
     }
 
@@ -223,59 +221,34 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
+        let child = self.dynamic_child.as_ref()?;
+        let id = child.state.id;
+
         let remaining = &path.as_bytes()[offset..];
 
-        if let Some(child) = &self.dynamic_child {
-            let id = child.state.id;
+        if remaining.len() <= child.bounds.lower() {
+            ctx.lower(id, offset);
+            return None;
+        }
 
-            if remaining.len() <= child.bounds.lower() {
-                ctx.lower(id, offset);
-                return None;
-            }
+        if !child.state.reachable.check(&mut ctx.needles, path, offset) {
+            ctx.lower(id, offset);
+            return None;
+        }
 
-            if !child.state.reachable.check(&mut ctx.needles, path, offset) {
-                ctx.lower(id, offset);
-                return None;
-            }
+        let max = remaining.len() - child.bounds.lower();
+        let bound = ctx.cap(id, offset, max);
 
-            let max = remaining.len() - child.bounds.lower();
-            let bound = ctx.cap(id, offset, max);
+        let window = (bound + 1).min(remaining.len());
+        let limit = memchr::memchr(b'/', &remaining[..window]);
+        let cap = limit.unwrap_or(bound);
 
-            let window = (bound + 1).min(remaining.len());
-            let limit = memchr::memchr(b'/', &remaining[..window]);
-            let cap = limit.unwrap_or(bound);
+        // Try boundaries with known suffix.
+        let mut segment = false;
+        for position in child.state.suffixes.positions(remaining, cap) {
+            segment |= limit == Some(position.get());
 
-            // Try boundaries with known suffix.
-            let mut segment = false;
-            for position in child.state.suffixes.positions(remaining, cap) {
-                segment |= limit == Some(position.get());
-                let boundary = offset + position.get();
-
-                ctx.parameters.push(&path[offset..boundary]);
-
-                if let Some(result) = child.search_at(ctx, path, boundary) {
-                    return Some(result);
-                }
-
-                ctx.parameters.pop();
-            }
-
-            // Try the segment end as a boundary.
-            let limit = match limit {
-                Some(limit) if limit > 0 => limit,
-                None if window == remaining.len() => remaining.len(),
-                Some(_) | None => {
-                    ctx.lower(id, offset);
-                    return None;
-                },
-            };
-
-            if segment || remaining.len() - limit < child.bounds.lower() {
-                ctx.lower(id, offset);
-                return None;
-            }
-
-            let boundary = offset + limit;
+            let boundary = offset + position.get();
             ctx.parameters.push(&path[offset..boundary]);
 
             if let Some(result) = child.search_at(ctx, path, boundary) {
@@ -283,9 +256,32 @@ impl<S, T> Node<S, T> {
             }
 
             ctx.parameters.pop();
-            ctx.lower(id, offset);
         }
 
+        // Try the segment end as a boundary.
+        let limit = match limit {
+            Some(limit) if limit > 0 => limit,
+            None if window == remaining.len() => remaining.len(),
+            Some(_) | None => {
+                ctx.lower(id, offset);
+                return None;
+            },
+        };
+
+        if segment || remaining.len() - limit < child.bounds.lower() {
+            ctx.lower(id, offset);
+            return None;
+        }
+
+        let boundary = offset + limit;
+        ctx.parameters.push(&path[offset..boundary]);
+
+        if let Some(result) = child.search_at(ctx, path, boundary) {
+            return Some(result);
+        }
+
+        ctx.parameters.pop();
+        ctx.lower(id, offset);
         None
     }
 
@@ -296,50 +292,47 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
+        let child = self.wildcard_child.as_ref()?;
+        let id = child.state.id;
+
         let remaining = &path.as_bytes()[offset..];
 
-        if let Some(child) = &self.wildcard_child {
-            let id = child.state.id;
-
-            if remaining.len() <= child.bounds.lower() {
-                ctx.lower(id, offset);
-                return None;
-            }
-
-            if !child.state.reachable.check(&mut ctx.needles, path, offset) {
-                ctx.lower(id, offset);
-                return None;
-            }
-
-            let max = remaining.len() - child.bounds.lower();
-            let cap = ctx.cap(id, offset, max);
-            let upper = (cap + 1).min(remaining.len());
-
-            let initial = memchr::memrchr(b'/', &remaining[..upper]);
-            let positions = core::iter::successors(initial, |&position| {
-                memchr::memrchr(b'/', &remaining[..position])
-            });
-
-            for position in positions.take_while(|&position| position > 0) {
-                let after = &remaining[position..];
-                if !child.state.suffixes.accepts(after) {
-                    continue;
-                }
-
-                let boundary = offset + position;
-
-                ctx.parameters.push(&path[offset..boundary]);
-
-                if let Some(result) = child.search_at(ctx, path, boundary) {
-                    return Some(result);
-                }
-
-                ctx.parameters.pop();
-            }
-
+        if remaining.len() <= child.bounds.lower() {
             ctx.lower(id, offset);
+            return None;
         }
 
+        if !child.state.reachable.check(&mut ctx.needles, path, offset) {
+            ctx.lower(id, offset);
+            return None;
+        }
+
+        let max = remaining.len() - child.bounds.lower();
+        let cap = ctx.cap(id, offset, max);
+        let upper = (cap + 1).min(remaining.len());
+
+        let initial = memchr::memrchr(b'/', &remaining[..upper]);
+        let positions = core::iter::successors(initial, |&position| {
+            memchr::memrchr(b'/', &remaining[..position])
+        });
+
+        for position in positions.take_while(|&position| position > 0) {
+            let after = &remaining[position..];
+            if !child.state.suffixes.accepts(after) {
+                continue;
+            }
+
+            let boundary = offset + position;
+            ctx.parameters.push(&path[offset..boundary]);
+
+            if let Some(result) = child.search_at(ctx, path, boundary) {
+                return Some(result);
+            }
+
+            ctx.parameters.pop();
+        }
+
+        ctx.lower(id, offset);
         None
     }
 
@@ -350,39 +343,36 @@ impl<S, T> Node<S, T> {
         path: &'p str,
         offset: usize,
     ) -> Option<&'r Route<T>> {
+        let child = self.wildcard_child.as_ref()?;
+        let id = child.state.id;
+
         let remaining = &path.as_bytes()[offset..];
 
-        if let Some(child) = &self.wildcard_child {
-            let id = child.state.id;
-
-            if remaining.len() <= child.bounds.lower() {
-                ctx.lower(id, offset);
-                return None;
-            }
-
-            if !child.state.reachable.check(&mut ctx.needles, path, offset) {
-                ctx.lower(id, offset);
-                return None;
-            }
-
-            let max = remaining.len() - child.bounds.lower();
-            let cap = ctx.cap(id, offset, max);
-
-            for position in child.state.suffixes.positions(remaining, cap) {
-                let boundary = offset + position.get();
-
-                ctx.parameters.push(&path[offset..boundary]);
-
-                if let Some(result) = child.search_at(ctx, path, boundary) {
-                    return Some(result);
-                }
-
-                ctx.parameters.pop();
-            }
-
+        if remaining.len() <= child.bounds.lower() {
             ctx.lower(id, offset);
+            return None;
         }
 
+        if !child.state.reachable.check(&mut ctx.needles, path, offset) {
+            ctx.lower(id, offset);
+            return None;
+        }
+
+        let max = remaining.len() - child.bounds.lower();
+        let cap = ctx.cap(id, offset, max);
+
+        for position in child.state.suffixes.positions(remaining, cap) {
+            let boundary = offset + position.get();
+            ctx.parameters.push(&path[offset..boundary]);
+
+            if let Some(result) = child.search_at(ctx, path, boundary) {
+                return Some(result);
+            }
+
+            ctx.parameters.pop();
+        }
+
+        ctx.lower(id, offset);
         None
     }
 
