@@ -1,6 +1,5 @@
 #![expect(
     missing_docs,
-    clippy::iter_cloned_collect,
     clippy::let_underscore_must_use,
     clippy::missing_panics_doc,
     clippy::unwrap_used,
@@ -47,7 +46,7 @@ fn wayfind_parameters(bencher: divan::Bencher<'_, '_>) {
     bencher.bench(|| {
         for path in black_box(routes!(literal)) {
             let output = black_box(router.search(black_box(path)).unwrap());
-            let _parameters: Vec<&str> = black_box(output.parameters().iter().copied().collect());
+            let _parameters: Vec<(&str, &str)> = black_box(output.parameters().iter().collect());
         }
     });
 }

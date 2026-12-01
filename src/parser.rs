@@ -1,3 +1,5 @@
+use alloc::boxed::Box;
+use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -38,6 +40,7 @@ impl<'a> Template<'a> {
         let input = template.as_bytes();
 
         let mut parts = vec![];
+        let mut names = vec![];
         let mut cursor = 0;
 
         let mut parameter_end = None;
@@ -52,8 +55,20 @@ impl<'a> Template<'a> {
                         return Err(InsertError::TouchingParameters);
                     }
 
+                    // Check for duplicate names.
+                    if let Part::Dynamic { name } | Part::Wildcard { name } = part {
+                        if names.contains(&name) {
+                            return Err(InsertError::DuplicateParameter {
+                                name: String::from(name),
+                            });
+                        }
+
+                        names.push(name);
+                    }
+
                     parameter_end = Some(next);
                     parts.push(part);
+
                     cursor = next;
                 },
                 b'>' => {
@@ -70,6 +85,18 @@ impl<'a> Template<'a> {
 
         parts.reverse();
         Ok(Self { parts })
+    }
+
+    /// Parameter names in template order.
+    pub(crate) fn names(&self) -> Box<[Box<str>]> {
+        self.parts
+            .iter()
+            .rev()
+            .filter_map(|part| match *part {
+                Part::Static { .. } => None,
+                Part::Dynamic { name } | Part::Wildcard { name } => Some(name.into()),
+            })
+            .collect()
     }
 
     fn parse_static_part(template: &'a str, cursor: usize) -> (Part<'a>, usize) {
@@ -149,7 +176,7 @@ mod tests {
         assert_eq!(
             Template::new("/<name>"),
             Ok(Template {
-                parts: vec![Part::Dynamic { name: "name" }, Part::Static { prefix: "/" },],
+                parts: vec![Part::Dynamic { name: "name" }, Part::Static { prefix: "/" }],
             }),
         );
     }
@@ -161,7 +188,7 @@ mod tests {
             Ok(Template {
                 parts: vec![Part::Wildcard { name: "wildcard" }, Part::Static {
                     prefix: "/"
-                },],
+                }],
             }),
         );
     }
@@ -173,7 +200,7 @@ mod tests {
             Ok(Template {
                 parts: vec![Part::Wildcard { name: "path" }, Part::Static {
                     prefix: "/files/"
-                },],
+                }],
             }),
         );
     }
@@ -218,6 +245,12 @@ mod tests {
     fn parser_error_whitespace_parameter() {
         let error = Template::new("/users/<user name>/profile").unwrap_err();
         insta::assert_snapshot!(error, @"invalid parameter name `user name`");
+    }
+
+    #[test]
+    fn parser_error_duplicate_parameter() {
+        let error = Template::new("/users/<id>/posts/<id>").unwrap_err();
+        insta::assert_snapshot!(error, @"duplicate parameter name `id`");
     }
 
     #[test]

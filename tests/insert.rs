@@ -1,9 +1,4 @@
-#![expect(
-    missing_docs,
-    clippy::missing_errors_doc,
-    clippy::missing_panics_doc,
-    reason = "Tests"
-)]
+#![expect(missing_docs, clippy::missing_errors_doc, reason = "Tests")]
 
 use core::error::Error;
 
@@ -157,22 +152,15 @@ fn insert_conflict_end_wildcard_structural() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn insert_repeated_parameter() -> Result<(), Box<dyn Error>> {
+fn insert_duplicate_parameter() {
     let mut builder = RouterBuilder::new();
-    builder.insert("/<*id>/users/<id>", 3)?;
+    let error = builder.insert("/<*id>/users/<id>", 3).unwrap_err();
+    assert_eq!(error, InsertError::DuplicateParameter {
+        name: "id".to_owned(),
+    });
+
+    insta::assert_snapshot!(error, @"duplicate parameter name `id`");
 
     let router = builder.build();
-    insta::assert_snapshot!(router, @"
-    /
-    ╰─ <*id>
-       ╰─ /users/
-          ╰─ <id>
-    ");
-
-    let search = router.search("/a/b/users/c").unwrap();
-    assert_eq!(search.data(), &3);
-    assert_eq!(search.template(), "/<*id>/users/<id>");
-    assert_eq!(search.parameters(), &["a/b", "c"]);
-
-    Ok(())
+    insta::assert_snapshot!(router, @"");
 }

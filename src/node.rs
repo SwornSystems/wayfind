@@ -44,6 +44,7 @@ impl SearchContext<'_> {
 pub(crate) struct Route<T> {
     pub data: T,
     pub template: Box<str>,
+    pub names: Box<[Box<str>]>,
 }
 
 /// Node children search approach.
@@ -319,18 +320,18 @@ impl<S: fmt::Display, T> fmt::Display for Node<S, T> {
 const _: () = {
     use crate::{Match, Router};
 
-    assert!(size_of::<Router<usize>>() == 88, "router");
+    assert!(size_of::<Router<usize>>() == 104, "router");
 
-    assert!(size_of::<Node<StaticState, usize>>() == 88, "static");
-    assert!(size_of::<Node<DynamicState, usize>>() == 96, "dynamic");
-    assert!(size_of::<Node<WildcardState, usize>>() == 96, "wildcard");
+    assert!(size_of::<Node<StaticState, usize>>() == 104, "static");
+    assert!(size_of::<Node<DynamicState, usize>>() == 112, "dynamic");
+    assert!(size_of::<Node<WildcardState, usize>>() == 112, "wildcard");
 
     assert!(size_of::<StaticState>() == 24, "static");
     assert!(size_of::<DynamicState>() == 32, "dynamic");
     assert!(size_of::<WildcardState>() == 32, "wildcard");
-    assert!(size_of::<EndWildcardState<usize>>() == 40, "end wildcard");
+    assert!(size_of::<EndWildcardState<usize>>() == 56, "end wildcard");
 
-    assert!(size_of::<Route<usize>>() == 24, "route");
+    assert!(size_of::<Route<usize>>() == 40, "route");
     assert!(size_of::<SearchContext<'_>>() == 160, "search");
-    assert!(size_of::<Match<'_, '_, usize>>() == 104, "match");
+    assert!(size_of::<Match<'_, '_, usize>>() == 88, "match");
 };

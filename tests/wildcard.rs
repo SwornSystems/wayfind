@@ -26,12 +26,12 @@ fn wildcard_simple() -> Result<(), Box<dyn Error>> {
     let search = router.search("/docs/delete").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>/delete");
-    assert_eq!(search.parameters(), &["docs"]);
+    assert_eq!(search.parameters(), &[("path", "docs")]);
 
     let search = router.search("/nested/docs/folder/delete").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>/delete");
-    assert_eq!(search.parameters(), &["nested/docs/folder"]);
+    assert_eq!(search.parameters(), &[("path", "nested/docs/folder")]);
 
     let search = router.search("/delete");
     assert!(search.is_none());
@@ -56,12 +56,15 @@ fn wildcard_multiple() -> Result<(), Box<dyn Error>> {
     let search = router.search("/a/static/b/file").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*prefix>/static/<*suffix>/file");
-    assert_eq!(search.parameters(), &["a", "b"]);
+    assert_eq!(search.parameters(), &[("prefix", "a"), ("suffix", "b")]);
 
     let search = router.search("/a/b/c/static/d/e/f/file").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*prefix>/static/<*suffix>/file");
-    assert_eq!(search.parameters(), &["a/b/c", "d/e/f"]);
+    assert_eq!(search.parameters(), &[
+        ("prefix", "a/b/c"),
+        ("suffix", "d/e/f")
+    ]);
 
     Ok(())
 }
@@ -81,12 +84,12 @@ fn wildcard_inline() -> Result<(), Box<dyn Error>> {
     let search = router.search("/page.html").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>.html");
-    assert_eq!(search.parameters(), &["page"]);
+    assert_eq!(search.parameters(), &[("path", "page")]);
 
     let search = router.search("/nested/page.html").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>.html");
-    assert_eq!(search.parameters(), &["nested/page"]);
+    assert_eq!(search.parameters(), &[("path", "nested/page")]);
 
     let search = router.search("/.html");
     assert!(search.is_none());
@@ -109,12 +112,12 @@ fn wildcard_empty() -> Result<(), Box<dyn Error>> {
     let search = router.search("/start/middle/end").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>/end");
-    assert_eq!(search.parameters(), &["start/middle"]);
+    assert_eq!(search.parameters(), &[("path", "start/middle")]);
 
     let search = router.search("/start//middle///end").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>/end");
-    assert_eq!(search.parameters(), &["start//middle//"]);
+    assert_eq!(search.parameters(), &[("path", "start//middle//")]);
 
     Ok(())
 }
@@ -144,27 +147,27 @@ fn wildcard_priority() -> Result<(), Box<dyn Error>> {
     let search = router.search("/static/path").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/static/path");
-    assert_eq!(search.parameters(), &[] as &[&str]);
+    assert_eq!(search.parameters(), &[]);
 
     let search = router.search("/static/some/nested/path").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/static/<*rest>");
-    assert_eq!(search.parameters(), &["some/nested/path"]);
+    assert_eq!(search.parameters(), &[("rest", "some/nested/path")]);
 
     let search = router.search("/some/nested/path/static").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/<*path>/static");
-    assert_eq!(search.parameters(), &["some/nested/path"]);
+    assert_eq!(search.parameters(), &[("path", "some/nested/path")]);
 
     let search = router.search("/prefix.some/nested/path").unwrap();
     assert_eq!(search.data(), &4);
     assert_eq!(search.template(), "/prefix.<*suffix>");
-    assert_eq!(search.parameters(), &["some/nested/path"]);
+    assert_eq!(search.parameters(), &[("suffix", "some/nested/path")]);
 
     let search = router.search("/some/nested/path.suffix").unwrap();
     assert_eq!(search.data(), &5);
     assert_eq!(search.template(), "/<*prefix>.suffix");
-    assert_eq!(search.parameters(), &["some/nested/path"]);
+    assert_eq!(search.parameters(), &[("prefix", "some/nested/path")]);
 
     Ok(())
 }
@@ -188,17 +191,23 @@ fn wildcard_shortest() -> Result<(), Box<dyn Error>> {
     let search = router.search("/documents/delete").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*path>/delete");
-    assert_eq!(search.parameters(), &["documents"]);
+    assert_eq!(search.parameters(), &[("path", "documents")]);
 
     let search = router.search("/documents/edit/summary").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>/edit/<*rest>");
-    assert_eq!(search.parameters(), &["documents", "summary"]);
+    assert_eq!(search.parameters(), &[
+        ("path", "documents"),
+        ("rest", "summary")
+    ]);
 
     let search = router.search("/docs/edit/readme/delete").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>/edit/<*rest>");
-    assert_eq!(search.parameters(), &["docs", "readme/delete"]);
+    assert_eq!(search.parameters(), &[
+        ("path", "docs"),
+        ("rest", "readme/delete")
+    ]);
 
     Ok(())
 }
@@ -223,7 +232,10 @@ fn wildcard_dynamic() -> Result<(), Box<dyn Error>> {
     let search = router.search("/api/docs/reference/help").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/api/<version>/<*rest>");
-    assert_eq!(search.parameters(), &["docs", "reference/help"]);
+    assert_eq!(search.parameters(), &[
+        ("version", "docs"),
+        ("rest", "reference/help")
+    ]);
 
     Ok(())
 }
@@ -239,12 +251,12 @@ fn wildcard_suffix() -> Result<(), Box<dyn Error>> {
     let search = router.search("/hello.txt").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*zzz>.txt");
-    assert_eq!(search.parameters(), &["hello"]);
+    assert_eq!(search.parameters(), &[("zzz", "hello")]);
 
     let search = router.search("/hello.pdf").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*aaa>");
-    assert_eq!(search.parameters(), &["hello.pdf"]);
+    assert_eq!(search.parameters(), &[("aaa", "hello.pdf")]);
 
     Ok(())
 }
@@ -260,12 +272,15 @@ fn wildcard_fallthrough() -> Result<(), Box<dyn Error>> {
     let search = router.search("/johndoe").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<username>");
-    assert_eq!(search.parameters(), &["johndoe"]);
+    assert_eq!(search.parameters(), &[("username", "johndoe")]);
 
     let search = router.search("/gitlab-org/gitlab/-/issues").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*namespace_id>/<project_id>/-/issues");
-    assert_eq!(search.parameters(), &["gitlab-org", "gitlab"]);
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org"),
+        ("project_id", "gitlab")
+    ]);
 
     Ok(())
 }
@@ -285,7 +300,10 @@ fn wildcard_namespace() -> Result<(), Box<dyn Error>> {
         search.template(),
         "/<*namespace_id>/<project_id>/-/merge_requests"
     );
-    assert_eq!(search.parameters(), &["gitlab-org/frontend", "gitlab-ui"]);
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org/frontend"),
+        ("project_id", "gitlab-ui")
+    ]);
 
     Ok(())
 }
@@ -313,7 +331,10 @@ fn wildcard_catchall() -> Result<(), Box<dyn Error>> {
     let search = router.search("/gitlab-org/gitlab/-/issues").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<username>/<*rest>");
-    assert_eq!(search.parameters(), &["gitlab-org", "gitlab/-/issues"]);
+    assert_eq!(search.parameters(), &[
+        ("username", "gitlab-org"),
+        ("rest", "gitlab/-/issues")
+    ]);
 
     Ok(())
 }
@@ -330,7 +351,7 @@ fn wildcard_miss_fallback() -> Result<(), Box<dyn Error>> {
     let search = router.search("/pipelines/main/latest").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/pipelines/<*ref>/latest");
-    assert_eq!(search.parameters(), &["main"]);
+    assert_eq!(search.parameters(), &[("ref", "main")]);
 
     Ok(())
 }
@@ -345,7 +366,7 @@ fn wildcard_multi_segment() -> Result<(), Box<dyn Error>> {
     let search = router.search("/pipelines/feature/auth/latest").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/pipelines/<*ref>/latest");
-    assert_eq!(search.parameters(), &["feature/auth"]);
+    assert_eq!(search.parameters(), &[("ref", "feature/auth")]);
 
     Ok(())
 }
@@ -360,7 +381,7 @@ fn wildcard_nested() -> Result<(), Box<dyn Error>> {
     let search = router.search("/a/b/c/my-project/-/issues").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>/<b>/-/issues");
-    assert_eq!(search.parameters(), &["a/b/c", "my-project"]);
+    assert_eq!(search.parameters(), &[("a", "a/b/c"), ("b", "my-project")]);
 
     Ok(())
 }
@@ -376,12 +397,16 @@ fn wildcard_branches() -> Result<(), Box<dyn Error>> {
     let search = router.search("/gitlab-org/gitlab/-/wikis/home").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>/<b>/-/wikis/<c>");
-    assert_eq!(search.parameters(), &["gitlab-org", "gitlab", "home"]);
+    assert_eq!(search.parameters(), &[
+        ("a", "gitlab-org"),
+        ("b", "gitlab"),
+        ("c", "home")
+    ]);
 
     let search = router.search("/gitlab-org/-/settings").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*a>/-/settings");
-    assert_eq!(search.parameters(), &["gitlab-org"]);
+    assert_eq!(search.parameters(), &[("a", "gitlab-org")]);
 
     Ok(())
 }
@@ -396,7 +421,10 @@ fn wildcard_ambiguous() -> Result<(), Box<dyn Error>> {
     let search = router.search("/a/-/issues/real-project/-/issues").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>/<b>/-/issues");
-    assert_eq!(search.parameters(), &["a/-/issues", "real-project"]);
+    assert_eq!(search.parameters(), &[
+        ("a", "a/-/issues"),
+        ("b", "real-project")
+    ]);
 
     Ok(())
 }
@@ -411,7 +439,7 @@ fn wildcard_chain() -> Result<(), Box<dyn Error>> {
     let search = router.search("/x/y/middle/w/v/end").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>/middle/<*b>/end");
-    assert_eq!(search.parameters(), &["x/y", "w/v"]);
+    assert_eq!(search.parameters(), &[("a", "x/y"), ("b", "w/v")]);
 
     Ok(())
 }
@@ -426,12 +454,12 @@ fn wildcard_multibyte() -> Result<(), Box<dyn Error>> {
     let search = router.search("/docs/café.html").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>.html");
-    assert_eq!(search.parameters(), &["docs/café"]);
+    assert_eq!(search.parameters(), &[("path", "docs/café")]);
 
     let search = router.search("/日本語/ページ.html").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>.html");
-    assert_eq!(search.parameters(), &["日本語/ページ"]);
+    assert_eq!(search.parameters(), &[("path", "日本語/ページ")]);
 
     Ok(())
 }
@@ -446,7 +474,7 @@ fn wildcard_repeated_anchor() -> Result<(), Box<dyn Error>> {
     let search = router.search("/a/-/b/-/c/-/d/-/end").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*x>/-/<*y>/end");
-    assert_eq!(search.parameters(), &["a", "b/-/c/-/d/-"]);
+    assert_eq!(search.parameters(), &[("x", "a"), ("y", "b/-/c/-/d/-")]);
 
     let search = router.search("/a/-/b/-/c/-/d/-/miss");
     assert!(search.is_none());
@@ -474,17 +502,17 @@ fn wildcard_endings() -> Result<(), Box<dyn Error>> {
     let search = router.search("/one/x").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>/x");
-    assert_eq!(search.parameters(), &["one"]);
+    assert_eq!(search.parameters(), &[("a", "one")]);
 
     let search = router.search("/one/two/three/y").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*a>/y");
-    assert_eq!(search.parameters(), &["one/two/three"]);
+    assert_eq!(search.parameters(), &[("a", "one/two/three")]);
 
     let search = router.search("/one/z").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/<*a>/z");
-    assert_eq!(search.parameters(), &["one"]);
+    assert_eq!(search.parameters(), &[("a", "one")]);
 
     let search = router.search("/one/miss");
     assert!(search.is_none());
@@ -504,12 +532,12 @@ fn wildcard_anchored() -> Result<(), Box<dyn Error>> {
     let search = router.search("/one/two/-/three/x").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>/-/<*b>/x");
-    assert_eq!(search.parameters(), &["one/two", "three"]);
+    assert_eq!(search.parameters(), &[("a", "one/two"), ("b", "three")]);
 
     let search = router.search("/one/-/two/y").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*a>/-/<*b>/y");
-    assert_eq!(search.parameters(), &["one", "two"]);
+    assert_eq!(search.parameters(), &[("a", "one"), ("b", "two")]);
 
     let search = router.search("/one/-/two/miss");
     assert!(search.is_none());
@@ -531,12 +559,12 @@ fn wildcard_repeated_suffix() -> Result<(), Box<dyn Error>> {
     let search = router.search("/a.txt.txt.txt.txt").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>.txt");
-    assert_eq!(search.parameters(), &["a.txt.txt.txt"]);
+    assert_eq!(search.parameters(), &[("path", "a.txt.txt.txt")]);
 
     let search = router.search("/.txt").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*path>");
-    assert_eq!(search.parameters(), &[".txt"]);
+    assert_eq!(search.parameters(), &[("path", ".txt")]);
 
     Ok(())
 }
@@ -577,7 +605,7 @@ fn wildcard_backtrack() -> Result<(), Box<dyn Error>> {
     let search = router.search("/x/-/y/-/x").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>/-/<*b>/x");
-    assert_eq!(search.parameters(), &["x", "y/-"]);
+    assert_eq!(search.parameters(), &[("a", "x"), ("b", "y/-")]);
 
     Ok(())
 }
@@ -592,7 +620,11 @@ fn wildcard_nested_backtrack() -> Result<(), Box<dyn Error>> {
     let search = router.search("/x/y/x/y/x/y/q").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>/x/<*b>/y/<c>");
-    assert_eq!(search.parameters(), &["x/y", "y/x", "q"]);
+    assert_eq!(search.parameters(), &[
+        ("a", "x/y"),
+        ("b", "y/x"),
+        ("c", "q")
+    ]);
 
     Ok(())
 }
@@ -620,7 +652,7 @@ fn wildcard_inline_backtrack() -> Result<(), Box<dyn Error>> {
     let search = router.search("/b.x/c.x/d").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>.x/<b>");
-    assert_eq!(search.parameters(), &["b.x/c", "d"]);
+    assert_eq!(search.parameters(), &[("a", "b.x/c"), ("b", "d")]);
 
     let search = router.search("/b.x/c.x/");
     assert!(search.is_none());
@@ -639,12 +671,12 @@ fn wildcard_sibling() -> Result<(), Box<dyn Error>> {
     let search = router.search("/q/x").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>/x");
-    assert_eq!(search.parameters(), &["q"]);
+    assert_eq!(search.parameters(), &[("a", "q")]);
 
     let search = router.search("/q/forever").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*b>/forever");
-    assert_eq!(search.parameters(), &["q"]);
+    assert_eq!(search.parameters(), &[("b", "q")]);
 
     Ok(())
 }
@@ -660,7 +692,7 @@ fn wildcard_overlapping() -> Result<(), Box<dyn Error>> {
     let search = router.search("/xab").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*a>ab");
-    assert_eq!(search.parameters(), &["x"]);
+    assert_eq!(search.parameters(), &[("a", "x")]);
 
     let search = router.search("/xab/Q");
     assert!(search.is_none());
@@ -680,12 +712,15 @@ fn wildcard_inline_sibling() -> Result<(), Box<dyn Error>> {
     let search = router.search("/docs/raw/page").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>/<file>");
-    assert_eq!(search.parameters(), &["docs/raw", "page"]);
+    assert_eq!(search.parameters(), &[
+        ("path", "docs/raw"),
+        ("file", "page")
+    ]);
 
     let search = router.search("/docs/raw").unwrap();
     assert_eq!(search.data(), &3);
     assert_eq!(search.template(), "/<*path>/raw");
-    assert_eq!(search.parameters(), &["docs"]);
+    assert_eq!(search.parameters(), &[("path", "docs")]);
 
     Ok(())
 }
@@ -702,12 +737,15 @@ fn wildcard_inline_segment() -> Result<(), Box<dyn Error>> {
     let search = router.search("/var/log/app").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>/<file>");
-    assert_eq!(search.parameters(), &["var/log", "app"]);
+    assert_eq!(search.parameters(), &[("path", "var/log"), ("file", "app")]);
 
     let search = router.search("/var//log/app").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*path>/<file>");
-    assert_eq!(search.parameters(), &["var//log", "app"]);
+    assert_eq!(search.parameters(), &[
+        ("path", "var//log"),
+        ("file", "app")
+    ]);
 
     Ok(())
 }
@@ -730,12 +768,15 @@ fn wildcard_dynamic_tail() -> Result<(), Box<dyn Error>> {
     let search = router.search("/v2/myorg/myrepo/tags/list").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/v2/<*name>/tags/list");
-    assert_eq!(search.parameters(), &["myorg/myrepo"]);
+    assert_eq!(search.parameters(), &[("name", "myorg/myrepo")]);
 
     let search = router.search("/v2/myorg/myrepo/other").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/v2/<*name>/<action>");
-    assert_eq!(search.parameters(), &["myorg/myrepo", "other"]);
+    assert_eq!(search.parameters(), &[
+        ("name", "myorg/myrepo"),
+        ("action", "other")
+    ]);
 
     Ok(())
 }
@@ -758,17 +799,26 @@ fn wildcard_static_continuation() -> Result<(), Box<dyn Error>> {
     let search = router.search("/gitlab-org/gitlab/-/issues").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*namespace_id>/<project_id>/-/issues");
-    assert_eq!(search.parameters(), &["gitlab-org", "gitlab"]);
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org"),
+        ("project_id", "gitlab")
+    ]);
 
     let search = router.search("/gitlab-org/sub/gitlab/-/issues").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*namespace_id>/<project_id>/-/issues");
-    assert_eq!(search.parameters(), &["gitlab-org/sub", "gitlab"]);
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org/sub"),
+        ("project_id", "gitlab")
+    ]);
 
     let search = router.search("/gitlab-org/gitlab").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
-    assert_eq!(search.parameters(), &["gitlab-org", "gitlab"]);
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org"),
+        ("project_id", "gitlab")
+    ]);
 
     Ok(())
 }
@@ -791,12 +841,18 @@ fn wildcard_static_ending() -> Result<(), Box<dyn Error>> {
     let search = router.search("/gitlab-org/gitlab/edit").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*namespace_id>/<id>/edit");
-    assert_eq!(search.parameters(), &["gitlab-org", "gitlab"]);
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org"),
+        ("id", "gitlab")
+    ]);
 
     let search = router.search("/gitlab-org/gitlab").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*namespace_id>/<project_id>");
-    assert_eq!(search.parameters(), &["gitlab-org", "gitlab"]);
+    assert_eq!(search.parameters(), &[
+        ("namespace_id", "gitlab-org"),
+        ("project_id", "gitlab")
+    ]);
 
     Ok(())
 }
@@ -818,12 +874,12 @@ fn wildcard_trailing_slash() -> Result<(), Box<dyn Error>> {
     let search = router.search("/groups/gitlab-org/-/activity/").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/groups/<*id>/-/activity/");
-    assert_eq!(search.parameters(), &["gitlab-org"]);
+    assert_eq!(search.parameters(), &[("id", "gitlab-org")]);
 
     let search = router.search("/groups/gitlab-org/").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/groups/<*id>/");
-    assert_eq!(search.parameters(), &["gitlab-org"]);
+    assert_eq!(search.parameters(), &[("id", "gitlab-org")]);
 
     Ok(())
 }
@@ -845,7 +901,7 @@ fn wildcard_catchall_trailing_slash() -> Result<(), Box<dyn Error>> {
     let search = router.search("/files/docs/").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/files/<*path>");
-    assert_eq!(search.parameters(), &["docs/"]);
+    assert_eq!(search.parameters(), &[("path", "docs/")]);
 
     Ok(())
 }
@@ -867,7 +923,7 @@ fn wildcard_root() -> Result<(), Box<dyn Error>> {
     let search = router.search("//").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<*catch_all>");
-    assert_eq!(search.parameters(), &["/"]);
+    assert_eq!(search.parameters(), &[("catch_all", "/")]);
 
     Ok(())
 }
@@ -892,12 +948,12 @@ fn wildcard_backtrack_parameters() -> Result<(), Box<dyn Error>> {
     let search = router.search("/foo/bar/y").unwrap();
     assert_eq!(search.data(), &2);
     assert_eq!(search.template(), "/<*all>/y");
-    assert_eq!(search.parameters(), &["foo/bar"]);
+    assert_eq!(search.parameters(), &[("all", "foo/bar")]);
 
     let search = router.search("/foo/bar/x").unwrap();
     assert_eq!(search.data(), &1);
     assert_eq!(search.template(), "/<a>/<b>/x");
-    assert_eq!(search.parameters(), &["foo", "bar"]);
+    assert_eq!(search.parameters(), &[("a", "foo"), ("b", "bar")]);
 
     Ok(())
 }
