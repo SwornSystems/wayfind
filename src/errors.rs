@@ -24,12 +24,6 @@ pub enum InsertError {
         name: String,
     },
 
-    /// The template repeats a parameter name.
-    DuplicateParameter {
-        /// The duplicated parameter name.
-        name: String,
-    },
-
     /// Parameters are touching without a static separator.
     TouchingParameters,
 
@@ -50,7 +44,6 @@ impl fmt::Display for InsertError {
             Self::UnbalancedAngle => write!(f, "unbalanced angle bracket"),
             Self::EmptyParameter => write!(f, "empty parameter name"),
             Self::InvalidParameter { name } => write!(f, "invalid parameter name `{name}`"),
-            Self::DuplicateParameter { name } => write!(f, "duplicate parameter name `{name}`"),
             Self::TouchingParameters => {
                 write!(f, "parameters must be separated by a static character")
             },
