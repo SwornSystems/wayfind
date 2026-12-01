@@ -4,7 +4,7 @@ use core::fmt;
 
 /// An error that occurred while inserting a template.
 #[non_exhaustive]
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Eq, PartialEq, Debug)]
 pub enum InsertError {
     /// The template is empty.
     Empty,

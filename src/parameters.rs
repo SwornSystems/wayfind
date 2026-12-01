@@ -33,9 +33,7 @@ impl<'a, 'r, 'p> Parameters<'a, 'r, 'p> {
     }
 
     /// Returns an iterator over the matched pairs.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&'r str, &'p str)> + Clone + use<'a, 'r, 'p> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&'r str, &'p str)> + use<'a, 'r, 'p> {
         self.names
             .iter()
             .zip(self.values.iter())
@@ -57,8 +55,26 @@ impl PartialEq for Parameters<'_, '_, '_> {
 
 impl Eq for Parameters<'_, '_, '_> {}
 
+impl PartialEq<[(&str, &str)]> for Parameters<'_, '_, '_> {
+    fn eq(&self, other: &[(&str, &str)]) -> bool {
+        self.values.len() == other.len() && self.iter().eq(other.iter().copied())
+    }
+}
+
+impl PartialEq<&[(&str, &str)]> for Parameters<'_, '_, '_> {
+    fn eq(&self, other: &&[(&str, &str)]) -> bool {
+        self.eq(*other)
+    }
+}
+
+impl<const N: usize> PartialEq<[(&str, &str); N]> for Parameters<'_, '_, '_> {
+    fn eq(&self, other: &[(&str, &str); N]) -> bool {
+        self.eq(other.as_slice())
+    }
+}
+
 impl<const N: usize> PartialEq<&[(&str, &str); N]> for Parameters<'_, '_, '_> {
     fn eq(&self, other: &&[(&str, &str); N]) -> bool {
-        self.values.len() == N && self.iter().eq(other.iter().copied())
+        self.eq(other.as_slice())
     }
 }
