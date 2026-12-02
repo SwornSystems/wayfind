@@ -4,6 +4,7 @@ use alloc::format;
 use core::fmt;
 
 use crate::collections::{SmallMap, SmallVec};
+use crate::router::Match;
 use crate::state::{DynamicState, EndWildcardState, StaticState, WildcardState};
 use crate::suffixes::Suffixes;
 
@@ -69,10 +70,7 @@ pub(crate) struct Node<S, T> {
 }
 
 impl<T> Node<StaticState, T> {
-    pub(crate) fn search<'r, 'p>(
-        &'r self,
-        path: &'p str,
-    ) -> Option<(&'r Route<T>, SmallVec<&'p str, 4>)> {
+    pub(crate) fn search<'r, 'p>(&'r self, path: &'p str) -> Option<Match<'r, 'p, T>> {
         if !self.state.matches(path.as_bytes()) {
             return None;
         }
@@ -82,13 +80,16 @@ impl<T> Node<StaticState, T> {
 
         loop {
             if offset == path.len() {
-                return node.data.as_ref().map(|route| (route, SmallVec::new()));
+                return node
+                    .data
+                    .as_ref()
+                    .map(|route| Match::new(route, SmallVec::new()));
             }
 
             if node.state.parameterized {
                 let mut ctx = SearchContext::new();
                 let route = node.search_at(&mut ctx, path, offset)?;
-                return Some((route, ctx.parameters));
+                return Some(Match::new(route, ctx.parameters));
             }
 
             let remaining = path.as_bytes().get(offset..)?;

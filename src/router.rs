@@ -12,6 +12,10 @@ pub struct Match<'r, 'p, T> {
 }
 
 impl<'r, 'p, T> Match<'r, 'p, T> {
+    pub(crate) const fn new(route: &'r Route<T>, parameters: SmallVec<&'p str, 4>) -> Self {
+        Self { route, parameters }
+    }
+
     /// A reference to the data associated with the matched template.
     #[must_use]
     pub const fn data(&self) -> &'r T {
@@ -93,8 +97,7 @@ impl<T> Router<T> {
     /// ```
     #[must_use]
     pub fn search<'r, 'p>(&'r self, path: &'p str) -> Option<Match<'r, 'p, T>> {
-        let (route, parameters) = self.root.as_ref()?.search(path)?;
-        Some(Match { route, parameters })
+        self.root.as_ref()?.search(path)
     }
 }
 
