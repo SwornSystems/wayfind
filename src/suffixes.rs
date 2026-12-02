@@ -76,6 +76,7 @@ impl Suffixes {
             Self::One { byte, offset } => {
                 let offset = usize::from(offset);
                 let high = (end + offset).min(remaining.len());
+
                 let window = remaining.get(1 + offset..high)?;
                 memchr::memchr_iter(byte, window).find_map(|found| visitor(1 + found))
             },
