@@ -1,6 +1,6 @@
 use core::hint::black_box;
 
-use crate::gitlab_routes;
+use crate::fixtures::gitlab_routes;
 
 const HITS: &[&str] = &[
     "/help",

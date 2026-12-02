@@ -8,16 +8,29 @@
 
 use divan::AllocProfiler;
 
-#[path = "fixtures/matchit_routes.rs"]
-pub mod routes;
+mod fixtures {
+    pub(crate) mod gitlab_routes;
+    pub(crate) mod matchit_routes;
+    pub(crate) mod path_tree_routes;
+}
 
 #[cfg(target_arch = "aarch64")]
-#[path = "suites/matchit.rs"]
-mod aarch64;
+#[path = "suites"]
+mod aarch64 {
+    mod gitlab;
+    mod matchit;
+    mod path_tree;
+    mod stress;
+}
 
 #[cfg(target_arch = "x86_64")]
-#[path = "suites/matchit.rs"]
-mod x86_64;
+#[path = "suites"]
+mod x86_64 {
+    mod gitlab;
+    mod matchit;
+    mod path_tree;
+    mod stress;
+}
 
 #[global_allocator]
 static ALLOC: AllocProfiler = AllocProfiler::system();

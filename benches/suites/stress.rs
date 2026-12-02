@@ -24,10 +24,10 @@ fn inline(count: usize) -> String {
     path
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn dynamic_competing<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn dynamic_competing(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
-    for index in 0..N {
+    for index in 0..count {
         let template = format!("/<a>.z{index}");
         builder.insert(&template, index).unwrap();
     }
@@ -37,43 +37,43 @@ fn dynamic_competing<const N: usize>(bencher: divan::Bencher<'_, '_>) {
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn dynamic_depth<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn dynamic_depth(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<a>/z", 1).unwrap();
 
     let router = builder.build();
-    let path = segments(N);
+    let path = segments(count);
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn dynamic_rescan<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn dynamic_rescan(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<x>a<y>a<z>/-/<s>/end/<t>", 1).unwrap();
 
     let router = builder.build();
-    let path = format!("/{}/-/{}/end/", "a".repeat(N), "b".repeat(N));
+    let path = format!("/{}/-/{}/end/", "a".repeat(count), "b".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn dynamic_nested<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn dynamic_nested(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<a>.<b>.z", 1).unwrap();
     builder.insert("/<a>.<b>.y.<*c>", 2).unwrap();
 
     let router = builder.build();
-    let path = format!("/{}.MISS", "z.".repeat(N));
+    let path = format!("/{}.MISS", "z.".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn dynamic_inline<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn dynamic_inline(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
 
     let mut template = String::from("/");
-    for index in 0..N {
+    for index in 0..count {
         if index > 0 {
             template.push('.');
         }
@@ -84,38 +84,38 @@ fn dynamic_inline<const N: usize>(bencher: divan::Bencher<'_, '_>) {
     builder.insert(&template, 1).unwrap();
 
     let router = builder.build();
-    let path = inline(N);
+    let path = inline(count);
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_anchored<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_anchored(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>/-/<*b>/x", 1).unwrap();
 
     let router = builder.build();
-    let path = anchors(N);
+    let path = anchors(count);
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_backtrack<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_backtrack(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>/-/<*b>/x", 1).unwrap();
 
     let router = builder.build();
-    let mut path = "/x/-".repeat(N);
+    let mut path = "/x/-".repeat(count);
     path.push_str("/y");
 
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_chain<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_chain(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
 
     let mut template = String::new();
-    for index in 0..N {
+    for index in 0..count {
         if index > 0 {
             template.push_str("/-");
         }
@@ -127,14 +127,14 @@ fn wildcard_chain<const N: usize>(bencher: divan::Bencher<'_, '_>) {
     builder.insert(&template, 1).unwrap();
 
     let router = builder.build();
-    let path = anchors(N);
+    let path = anchors(count);
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_competing<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_competing(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
-    for index in 0..N {
+    for index in 0..count {
         let template = format!("/<*a>/z{index}");
         builder.insert(&template, index).unwrap();
     }
@@ -146,100 +146,100 @@ fn wildcard_competing<const N: usize>(bencher: divan::Bencher<'_, '_>) {
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_depth<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_depth(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>/z", 1).unwrap();
 
     let router = builder.build();
-    let path = segments(N);
+    let path = segments(count);
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_endings<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_endings(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>/x", 1).unwrap();
     builder.insert("/<*a>/y", 2).unwrap();
     builder.insert("/<*a>/z", 3).unwrap();
 
     let router = builder.build();
-    let path = format!("{}/miss", "/x".repeat(N));
+    let path = format!("{}/miss", "/x".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_nested<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_nested(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>/x/<*b>/x", 1).unwrap();
     builder.insert("/<*a>/x/<*b>/y/<*c>", 2).unwrap();
 
     let router = builder.build();
-    let path = format!("{}/z", "/x".repeat(N));
+    let path = format!("{}/z", "/x".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_rescan<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_rescan(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>/x/<*b>/y/<c>", 1).unwrap();
 
     let router = builder.build();
-    let path = format!("{}/", "/x/y".repeat(N));
+    let path = format!("{}/", "/x/y".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_nested_inline<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_nested_inline(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>.x.<*b>.x", 1).unwrap();
     builder.insert("/<*a>.x.<*b>.y.<*c>", 2).unwrap();
 
     let router = builder.build();
-    let path = format!("/{}.z", ".x".repeat(N));
+    let path = format!("/{}.z", ".x".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_nested_present<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_nested_present(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>/x/<*b>/x", 1).unwrap();
     builder.insert("/<*a>/x/<*b>/y/<*c>", 2).unwrap();
 
     let router = builder.build();
-    let path = format!("/y{}/z", "/x".repeat(N));
+    let path = format!("/y{}/z", "/x".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_nested_triple<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_nested_triple(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>/x/<*b>/x/<*c>/x", 1).unwrap();
     builder.insert("/<*a>/x/<*b>/x/<*c>/y/<*d>", 2).unwrap();
 
     let router = builder.build();
-    let path = format!("{}/z", "/x".repeat(N));
+    let path = format!("{}/z", "/x".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_open<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_open(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>/x", 1).unwrap();
     builder.insert("/<*a>/y/<*b>", 2).unwrap();
 
     let router = builder.build();
-    let path = format!("{}/miss", "/x".repeat(N));
+    let path = format!("{}/miss", "/x".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }
 
-#[divan::bench(consts = [1, 10, 100, 1000])]
-fn wildcard_suffixes<const N: usize>(bencher: divan::Bencher<'_, '_>) {
+#[divan::bench(args = [1, 10, 100, 1000])]
+fn wildcard_suffixes(bencher: divan::Bencher<'_, '_>, count: usize) {
     let mut builder = wayfind::RouterBuilder::new();
     builder.insert("/<*a>.html", 1).unwrap();
     builder.insert("/<*a>.htm", 2).unwrap();
 
     let router = builder.build();
-    let path = format!("/{}.txt", ".htm".repeat(N));
+    let path = format!("/{}.txt", ".htm".repeat(count));
     bencher.bench(|| black_box(router.search(black_box(path.as_str()))));
 }

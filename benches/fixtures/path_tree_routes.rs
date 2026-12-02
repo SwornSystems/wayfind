@@ -2,7 +2,7 @@
 //! - <https://github.com/viz-rs/path-tree/blob/v0.8.1/benches/bench.rs>.
 
 #[must_use]
-pub fn paths() -> impl IntoIterator<Item = &'static str> {
+pub(crate) fn paths() -> impl IntoIterator<Item = &'static str> {
     [
         "/app",
         "/app-manifests/0/conversions",
@@ -87,7 +87,6 @@ pub fn paths() -> impl IntoIterator<Item = &'static str> {
     ]
 }
 
-#[macro_export]
 macro_rules! routes {
     (colon) => {{
         routes!(finish => ":p1", ":p2", ":p3", ":p4")
@@ -426,3 +425,5 @@ macro_rules! routes {
         ]
     }};
 }
+
+pub(crate) use routes;

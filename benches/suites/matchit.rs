@@ -1,6 +1,6 @@
 use core::hint::black_box;
 
-use crate::routes;
+use crate::fixtures::matchit_routes::routes;
 
 #[divan::bench(name = "wayfind")]
 fn wayfind_default(bencher: divan::Bencher<'_, '_>) {

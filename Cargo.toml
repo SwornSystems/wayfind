@@ -205,17 +205,5 @@ route-recognizer.workspace = true
 xitca-router.workspace = true
 
 [[bench]]
-name = "gitlab"
-harness = false
-
-[[bench]]
-name = "stress"
-harness = false
-
-[[bench]]
-name = "matchit"
-harness = false
-
-[[bench]]
-name = "path_tree"
+name = "benches"
 harness = false
