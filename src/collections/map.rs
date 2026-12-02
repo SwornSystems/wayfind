@@ -61,7 +61,8 @@ impl<K: Copy + Ord, V: Copy, const N: usize> SmallMap<K, V, N> {
                 *self = Self::Heap(entries);
             },
             Self::Inline(entries, _) => {
-                let mut spilled: BTreeMap<K, V> = entries.iter().copied().collect();
+                let mut spilled = BTreeMap::new();
+                spilled.extend(*entries);
                 spilled.insert(key, value);
                 *self = Self::Heap(spilled);
             },
