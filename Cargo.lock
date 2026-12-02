@@ -741,7 +741,7 @@ dependencies = [
 
 [[package]]
 name = "wayfind"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "actix-router",
  "codspeed-divan-compat",
@@ -757,7 +757,7 @@ dependencies = [
 
 [[package]]
 name = "wayfind-fuzz"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "libfuzzer-sys",
  "wayfind",
