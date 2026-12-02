@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0](https://github.com/SwornSystems/wayfind/compare/v1.1.2...v1.2.0) - 2026-12-02
+
+### Features
+- Tweak public API ([ec05896](https://github.com/SwornSystems/wayfind/commit/ec05896af5dac71461db75b58ae4bc1e0a61a9c5))
+- Raise MSRV to 1.88 ([7a21bbf](https://github.com/SwornSystems/wayfind/commit/7a21bbf2e0c65d3e65dd0f00ff7676ca1b9549cf))
+- Switch to lazy matching parameters ([818af9c](https://github.com/SwornSystems/wayfind/commit/818af9c24495799eaa08c1c4a7d9df341a01c9ef))
+- Allow duplicate parameter names ([1f46236](https://github.com/SwornSystems/wayfind/commit/1f46236102f679faae939a2fc993454f6184ed53))
+
+### Fixes
+- Bring back named parameters ([7e6fb41](https://github.com/SwornSystems/wayfind/commit/7e6fb41ffb0fcdd8f69331b7dc14462271738da2))
+- Merge common node types ([031d29f](https://github.com/SwornSystems/wayfind/commit/031d29f49726363d03e85960ad0cb4699acfbdc8))
+
+### Performance
+- Inline root node ([d4ea7ef](https://github.com/SwornSystems/wayfind/commit/d4ea7ef448213c8233f1e760b2c61a78f9714a5d))
+- Only return parameter values ([f3a411d](https://github.com/SwornSystems/wayfind/commit/f3a411d88dd02a743a2da2fefd0b1a4ecaacabd8))
+
+### Documentation
+- Update benchmark results ([4d5f837](https://github.com/SwornSystems/wayfind/commit/4d5f837e72bcb2aadc9439cd897186852ee97f39))
+- Reword intro ([bc9daa6](https://github.com/SwornSystems/wayfind/commit/bc9daa693a900ca01d2751209572aded0073beb3))
+- Include benchmark summary ([e6f5d0d](https://github.com/SwornSystems/wayfind/commit/e6f5d0d42a17b3f776928183cfc3308235f2ff3e))
+
+### Testing
+- Cover additional edge cases ([fc4361c](https://github.com/SwornSystems/wayfind/commit/fc4361cea64b5419c3dee4cb49dee656dd285f89))
+
 ## [1.1.2](https://github.com/SwornSystems/wayfind/compare/v1.1.1...v1.1.2) - 2026-10-07
 
 ### Fixes
