@@ -34,15 +34,23 @@ impl StaticState {
     }
 
     pub(crate) fn matches(&self, remaining: &[u8]) -> bool {
-        remaining.first() == Some(&self.first)
-            && (self.prefix.len() == 1
-                || (remaining.len() >= self.prefix.len()
-                    && self
-                        .prefix
-                        .as_bytes()
-                        .iter()
-                        .zip(remaining)
-                        .all(|(left, right)| left == right)))
+        if remaining.first() != Some(&self.first) {
+            return false;
+        }
+
+        let prefix = self.prefix.as_bytes();
+        if prefix.len() == 1 {
+            return true;
+        }
+
+        let Some(remaining) = remaining.get(..prefix.len()) else {
+            return false;
+        };
+
+        prefix
+            .iter()
+            .zip(remaining)
+            .all(|(left, right)| left == right)
     }
 }
 

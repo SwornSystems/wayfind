@@ -168,6 +168,7 @@
 
             # Cargo
             CARGO_INCREMENTAL = "0";
+            CARGO_UNSTABLE_CHECKSUM_FRESHNESS = "true";
             CARGO_UNSTABLE_MIN_PUBLISH_AGE = "true";
             CARGO_UNSTABLE_CODEGEN_BACKEND = "true";
             CARGO_PROFILE_DEV_CODEGEN_BACKEND = "cranelift";
