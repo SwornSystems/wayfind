@@ -1,25 +1,18 @@
-use alloc::vec;
 use alloc::vec::Vec;
 
 /// An array with inline storage.
 #[derive(Clone, Debug)]
 pub(crate) enum SmallVec<T, const N: usize> {
-    Empty,
     Inline([T; N], usize),
     Heap(Vec<T>),
 }
 
-impl<T: Copy, const N: usize> SmallVec<T, N> {
-    pub(crate) const fn new() -> Self {
-        Self::Empty
+impl<T: Copy + Default, const N: usize> SmallVec<T, N> {
+    pub(crate) fn new() -> Self {
+        Self::Inline([T::default(); N], 0)
     }
 
     pub(crate) fn push(&mut self, item: T) {
-        if N > 0 && matches!(self, Self::Empty) {
-            *self = Self::Inline([item; N], 1);
-            return;
-        }
-
         if let Self::Inline(items, length) = self
             && let Some(slot) = items.get_mut(*length)
         {
@@ -34,9 +27,8 @@ impl<T: Copy, const N: usize> SmallVec<T, N> {
     #[cold]
     fn push_grow(&mut self, item: T) {
         match self {
-            Self::Empty => *self = Self::Heap(vec![item]),
             Self::Inline(items, _) => {
-                let mut spilled = Vec::with_capacity(N * 2);
+                let mut spilled = Vec::with_capacity(N.max(1) * 2);
                 spilled.extend_from_slice(items);
                 spilled.push(item);
                 *self = Self::Heap(spilled);
@@ -47,7 +39,6 @@ impl<T: Copy, const N: usize> SmallVec<T, N> {
 
     pub(crate) fn pop(&mut self) -> Option<T> {
         match self {
-            Self::Empty => None,
             Self::Inline(items, length) => {
                 *length = length.checked_sub(1)?;
                 items.get(*length).copied()
@@ -58,7 +49,6 @@ impl<T: Copy, const N: usize> SmallVec<T, N> {
 
     pub(crate) const fn as_slice(&self) -> &[T] {
         match self {
-            Self::Empty => &[],
             Self::Inline(items, length) => match items.split_at_checked(*length) {
                 Some((head, _)) => head,
                 None => &[],

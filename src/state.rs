@@ -21,7 +21,6 @@ impl RootState {
 pub(crate) struct StaticState {
     pub prefix: Box<str>,
     pub first: u8,
-    pub parameterized: bool,
 }
 
 impl StaticState {
@@ -29,20 +28,41 @@ impl StaticState {
         Self {
             prefix: prefix.into(),
             first: prefix.bytes().next().unwrap_or_default(),
-            parameterized: false,
         }
     }
 
+    #[inline]
     pub(crate) fn matches(&self, remaining: &[u8]) -> bool {
-        remaining.first() == Some(&self.first)
-            && (self.prefix.len() == 1
-                || (remaining.len() >= self.prefix.len()
-                    && self
-                        .prefix
-                        .as_bytes()
-                        .iter()
-                        .zip(remaining)
-                        .all(|(left, right)| left == right)))
+        if remaining.first() != Some(&self.first) {
+            return false;
+        }
+
+        let prefix = self.prefix.as_bytes();
+        if prefix.len() <= 1 {
+            return true;
+        }
+
+        let Some(remaining) = remaining.get(..prefix.len()) else {
+            return false;
+        };
+
+        match prefix.len() {
+            8.. => {
+                let (prefix_chunks, _) = prefix.as_chunks::<8>();
+                let (remaining_chunks, _) = remaining.as_chunks::<8>();
+
+                prefix_chunks
+                    .iter()
+                    .zip(remaining_chunks)
+                    .all(|(left, right)| left == right)
+                    && prefix.last_chunk::<8>() == remaining.last_chunk::<8>()
+            },
+            4..=7 => {
+                prefix.first_chunk::<4>() == remaining.first_chunk::<4>()
+                    && prefix.last_chunk::<4>() == remaining.last_chunk::<4>()
+            },
+            0..=3 => prefix.last_chunk::<2>() == remaining.last_chunk::<2>(),
+        }
     }
 }
 
