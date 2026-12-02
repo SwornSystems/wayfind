@@ -1,8 +1,7 @@
-use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use crate::builder::BuilderNode;
-use crate::node::{Node, SearchMode};
+use crate::node::{Node, ParameterChildren, SearchMode};
 use crate::router::Router;
 use crate::state::{RootState, StaticState};
 use crate::suffixes::Suffixes;
@@ -16,7 +15,7 @@ impl Compiler {
             .static_children
             .into_iter()
             .next()
-            .map(|child| Self::compile_static(child, false));
+            .map(|child| Self::compile(child, false));
 
         Router::new(root)
     }
@@ -25,7 +24,7 @@ impl Compiler {
         let mut static_children: Vec<Node<StaticState, T>> = builder
             .static_children
             .into_iter()
-            .map(|child| Self::compile_static(child, revisitable))
+            .map(|child| Self::compile(child, revisitable))
             .collect();
 
         let dynamic_inline = builder
@@ -38,7 +37,7 @@ impl Compiler {
 
         let mut dynamic_child = builder
             .dynamic_child
-            .map(|child| Box::new(Self::compile(*child, dynamic_revisitable)));
+            .map(|child| Self::compile(*child, dynamic_revisitable));
 
         if let Some(child) = &mut dynamic_child {
             child.state.revisitable = revisitable;
@@ -50,36 +49,25 @@ impl Compiler {
 
         let mut wildcard_child = builder
             .wildcard_child
-            .map(|child| Box::new(Self::compile(*child, wildcard_revisitable)));
+            .map(|child| Self::compile(*child, wildcard_revisitable));
 
         if let Some(child) = &mut wildcard_child {
             child.state.revisitable = revisitable;
             child.state.suffixes = Suffixes::compute(child);
         }
 
-        static_children.sort_by(|a, b| a.state.prefix.cmp(&b.state.prefix));
+        static_children.sort_by(|left, right| left.state.prefix.cmp(&right.state.prefix));
 
         Node {
             state: builder.state,
             data: builder.data,
 
             static_children: static_children.into_boxed_slice(),
-            dynamic_child,
-            wildcard_child,
-            end_wildcard: builder.end_wildcard.map(Box::new),
+            parameter_children: ParameterChildren::new(
+                dynamic_child,
+                wildcard_child,
+                builder.end_wildcard,
+            ),
         }
-    }
-
-    fn compile_static<T>(
-        builder: BuilderNode<StaticState, T>,
-        revisitable: bool,
-    ) -> Node<StaticState, T> {
-        let mut compiled = Self::compile(builder, revisitable);
-
-        compiled.state.parameterized = compiled.dynamic_child.is_some()
-            || compiled.wildcard_child.is_some()
-            || compiled.end_wildcard.is_some();
-
-        compiled
     }
 }

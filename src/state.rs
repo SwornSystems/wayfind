@@ -21,7 +21,6 @@ impl RootState {
 pub(crate) struct StaticState {
     pub prefix: Box<str>,
     pub first: u8,
-    pub parameterized: bool,
 }
 
 impl StaticState {
@@ -29,7 +28,6 @@ impl StaticState {
         Self {
             prefix: prefix.into(),
             first: prefix.bytes().next().unwrap_or_default(),
-            parameterized: false,
         }
     }
 
