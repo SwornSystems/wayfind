@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1](https://github.com/SwornSystems/wayfind/compare/v1.2.0...v1.2.1) - 2026-12-02
+
+### Documentation
+- Update benchmark results ([cfa603e](https://github.com/SwornSystems/wayfind/commit/cfa603e35dd8ca7fb809e85c2e67a05a1a12a9ee))
+
 ## [1.2.0](https://github.com/SwornSystems/wayfind/compare/v1.1.2...v1.2.0) - 2026-12-02
 
 ### Features
