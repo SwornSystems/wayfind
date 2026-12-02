@@ -1,7 +1,6 @@
 //! Benches sourced from `matchit` (MIT AND BSD-3-Clause):
 //! - <https://github.com/ibraheemdev/matchit/blob/v0.9.0/benches/bench.rs>.
 
-#[macro_export]
 macro_rules! routes {
     (literal) => {{
         routes!(finish => "p1", "p2", "p3", "p4")
@@ -154,3 +153,5 @@ macro_rules! routes {
         ]
     }};
 }
+
+pub(crate) use routes;
